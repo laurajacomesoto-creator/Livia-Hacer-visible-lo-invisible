@@ -7,3 +7,4 @@ Cómo funciona
 - La ruleta del domingo reparte las tareas según la edad y la carga de cada uno.
 - Actividades flash del día con puntos extra.
 - Los puntos llenan la alcancía de paseos que mamá elige.
+- Enlace directo: https://laurajacomesoto-creator.github.io/Livia-Hacer-visible-lo-invisible/Livia.html
