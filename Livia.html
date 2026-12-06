@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffcf5a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>Livia</title>
+<!--
+  LIVIA v3 · Hackathon Cultivando Igualdad · equipo AymiTech
+  Un solo archivo: HTML + CSS + JavaScript. Funciona SIN internet, sin servidor y sin IA.
+  Los datos se guardan en el celular (localStorage). Un celular por familia; cada quien entra con su perfil (y PIN opcional).
+  Si la familia tiene más celulares, se pasan los datos con un archivo o un código (WhatsApp, Bluetooth) y se UNEN, sin internet.
+
+  Pantallas: Casa (anotar y crear tareas) · Mochilas (carga + ruleta) · Validar (dar 👍) · Ranking (rachas y mascotas) · Premios · Familia (ajustes)
+
+  Reglas:
+  - Tareas con nivel Bajo (5 pts), Medio (10 pts) o Alto (20 pts). +5 si la tarea salió de una mochila más llena (ruleta).
+  - El responsable marca "¡La hice!". OTRA persona de la familia le da 👍 y recién ahí se ganan los puntos.
+  - Los puntos se acumulan "por cobrar" y LLEGAN el domingo en la noche (cierre de semana).
+  - Racha: días seguidos con al menos una tarea hecha. Racha de 5+ días = bono de 10 pts al cierre.
+  - Mascota: 1 día sin tareas = te extraña · 2 días = empaca la mochila · 3 días = se va de mochilero. Vuelve cuando haces una tarea.
+-->
+<style>
+  :root{ --linea:#2b1d14; --amarillo:#ffcf5a; --naranja:#ffb938; --fondo:#fff8ec; --verde:#5aa83a; --rosa:#e8734a; --gris:#7a6a5a; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{overscroll-behavior:none}
+  body{margin:0;background:#3a2c22;font-family:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;color:var(--linea);display:flex;justify-content:center;-webkit-user-select:none;user-select:none}
+  input,textarea,select{-webkit-user-select:text;user-select:text}
+  .app{width:100%;max-width:430px;min-height:100vh;background:var(--fondo);display:flex;flex-direction:column;position:relative}
+  button{font-family:inherit;color:inherit;cursor:pointer}
+  .ani{display:block}
+
+  /* Barra superior */
+  .top{background:var(--amarillo);border-bottom:4px solid var(--linea);padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:6}
+  .icobtn{border:3px solid var(--linea);background:#fff;border-radius:12px;width:40px;height:40px;padding:3px;flex:none}
+  .icobtn svg{width:100%;height:100%;display:block}
+  .logo{font-weight:bold;font-size:17px;flex:1;line-height:1.1;min-width:0}
+  .logo{display:flex;align-items:center;gap:6px}
+  .logo-ic{width:34px;height:34px;flex:none}
+  .logo-ic svg{width:100%;height:100%;display:block}
+  .logo-tx{min-width:0;font-size:19px}
+  .logo small{display:block;font-size:11px;font-weight:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soy{display:flex;align-items:center;gap:5px;background:#fff;border:3px solid var(--linea);border-radius:14px;padding:2px 8px 2px 3px;font-size:13px;font-weight:bold;max-width:120px}
+  .soy .ani{width:32px;height:32px;flex:none}
+  .soy span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pts{background:#fff;border:3px solid var(--linea);border-radius:14px;padding:3px 7px;font-size:13px;font-weight:bold;white-space:nowrap;text-align:center;line-height:1.1}
+  .pts small{display:block;font-size:10px;color:var(--verde)}
+
+  /* Pantallas */
+  .pantalla{display:none;padding:12px 12px calc(100px + env(safe-area-inset-bottom));flex:1}
+  .pantalla.activa{display:block}
+  h2{font-size:22px;margin:4px 0 2px}
+  .sub{font-size:13px;color:var(--gris);margin:0 0 10px}
+  .tarjeta{background:#fff;border:3px solid var(--linea);border-radius:18px;padding:12px;margin-bottom:12px}
+  .tarjeta h3{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:6px}
+  .tarjeta h3 svg{width:24px;height:24px}
+  .nota{font-size:12px;color:var(--gris);margin:-4px 0 6px}
+  .btn{border:3px solid var(--linea);border-radius:14px;background:#fff;font-weight:bold;padding:8px 12px;box-shadow:0 4px 0 var(--linea);font-size:15px}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--linea)}
+  .btn.prim{background:var(--amarillo);width:100%;font-size:17px;padding:11px}
+  .btn.ancho{width:100%;margin-top:8px}
+  .btn.peligro{background:#ffe1dc}
+  .btn[disabled]{opacity:.45;box-shadow:none;cursor:not-allowed}
+  .fila2{display:flex;gap:8px}
+  .fila2 .btn{flex:1}
+
+  /* Mi animalito */
+  .mimascota{display:flex;align-items:center;gap:12px;background:#fff;border:3px solid var(--linea);border-radius:18px;padding:10px;margin-bottom:12px}
+  .mimascota .ani{width:92px;height:92px;flex:none;background:#fff3c4;border:3px solid var(--linea);border-radius:50%;padding:4px}
+  .mimascota .info{flex:1;font-size:14px}
+  .mimascota .info b{font-size:18px;display:block}
+  .mimascota .btn{margin-top:6px;font-size:14px;padding:6px 10px}
+  .fallo{padding:20px;font-size:16px;background:#ffe1dc;border:3px solid #2b1d14;border-radius:14px;margin:12px}
+  /* Escenario de la mascota (pantalla principal) */
+  .escenario{background:#fff;border:3px solid var(--linea);border-radius:20px;overflow:hidden;margin-top:12px}
+  .esc-tit{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 12px 0;font-size:20px}
+  .esc-tit span{font-size:13px;color:var(--gris);text-align:right}
+  .stage{position:relative;height:340px;background:linear-gradient(#fff 0 55%,#e9f6d8 55% 100%)}
+  .stage .sombra{position:absolute;left:50%;bottom:34px;width:46%;height:22px;margin-left:-23%;background:rgba(43,29,20,.13);border-radius:50%}
+  .bicho{position:absolute;left:50%;bottom:30px;width:60%;max-width:250px;transform:translateX(-50%);border:none;background:none;padding:0}
+  .bicho svg{width:100%;display:block;overflow:visible}
+  .bicho.salta{animation:salta .5s}
+  .bicho.peso{animation:peso .45s}
+  .bicho[data-animo="preocupado"]{filter:saturate(.88)}
+  .bicho[data-animo="triste"]{filter:saturate(.62) brightness(.96)}
+  .bicho[data-animo="ido"]{opacity:.72;filter:grayscale(.65)}
+  @keyframes salta{40%{transform:translate(-50%,-22px)}}
+  @keyframes peso{40%{transform:translateX(-50%) scale(1.04,.94)}}
+  .stage .hot{width:58px;height:58px}
+  .stage .hot span{top:58px;font-size:10px}
+  .carga-txt{border-top:3px solid var(--linea);padding:8px 12px;font-size:14px;background:#fff8ec;text-align:center}
+  .fallo{padding:20px;font-size:16px;background:#ffe1dc;border:3px solid #2b1d14;border-radius:14px;margin:12px}
+  /* Personas */
+  .personas{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+  .persona{border:3px solid var(--linea);border-radius:16px;background:#fff;padding:5px 2px 4px;display:flex;flex-direction:column;align-items:center;font-weight:bold;font-size:13px;min-width:0}
+  .persona .ani{width:46px;height:46px}
+  .persona small{font-weight:normal;font-size:11px;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .persona.on{transform:translateY(-3px);box-shadow:0 4px 0 var(--linea);background:#fff3c4}
+
+  /* Casa ilustrada */
+  .casa{position:relative;border:3px solid var(--linea);border-radius:18px;overflow:hidden;background:#bfe6ff}
+  .casa svg.escena{display:block;width:100%;height:auto}
+  .hot{position:absolute;transform:translate(-50%,-50%);border:3px solid var(--linea);border-radius:50%;width:58px;height:58px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 var(--linea);padding:0}
+  .hot svg{width:38px;height:38px}
+  .hot:active{transform:translate(-50%,-46%);box-shadow:0 1px 0 var(--linea)}
+  .hot span{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:var(--linea);color:#fff;font-size:11px;font-weight:bold;padding:1px 7px;border-radius:8px;white-space:nowrap}
+  .hot.no{background:#e9e3d7}
+  .hot.no svg{opacity:.35}
+
+  /* Lista de tareas */
+  .trow{display:flex;align-items:center;gap:6px;border-top:2px dashed #eadfcc;padding:6px 0}
+  .trow:first-child{border-top:none}
+  .tmain{flex:1;display:flex;align-items:center;gap:8px;background:none;border:none;text-align:left;padding:2px;font-size:14px;font-weight:bold;min-width:0}
+  .tmain svg{width:36px;height:36px;flex:none}
+  .tmain small{display:block;color:var(--gris);font-size:12px;font-weight:normal}
+  .tmain .tn{flex:1;min-width:0}
+  .trow.no .tmain{opacity:.4}
+  .tedit{border:2px solid var(--linea);background:#fff;border-radius:10px;width:36px;height:36px;padding:5px;flex:none}
+  .tedit svg{width:100%;height:100%}
+  .nivel{font-size:10px;font-weight:bold;border:2px solid var(--linea);border-radius:8px;padding:0 5px;white-space:nowrap;flex:none}
+  .nivel.bajo{background:#c9f2c9}.nivel.medio{background:#ffe08a}.nivel.alto{background:#ffb59e}
+
+  /* Burbujas */
+  .burbuja{width:46px;height:46px;border-radius:50%;border:3px solid var(--linea);display:flex;align-items:center;justify-content:center;position:relative;
+           background:radial-gradient(circle at 32% 28%,#fff 0 18%,rgba(255,255,255,.2) 19%),var(--c,#ffd23f);padding:0;flex:none}
+  .burbuja svg{width:28px;height:28px}
+  .burbuja .m{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);background:#fff;border:2px solid var(--linea);border-radius:8px;font-size:10px;font-weight:bold;padding:0 4px;white-space:nowrap}
+  .burbuja .ex{position:absolute;top:-8px;right:-8px;background:var(--rosa);color:#fff;border:2px solid var(--linea);border-radius:8px;font-size:9px;font-weight:bold;padding:0 3px}
+  .burbuja .nv{position:absolute;top:-6px;left:-6px;width:14px;height:14px;border-radius:50%;border:2px solid var(--linea)}
+  .vuela{position:fixed;z-index:20;pointer-events:none;transition:all .8s cubic-bezier(.4,.1,.3,1)}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.4);opacity:1}100%{transform:scale(2);opacity:0}}
+  .pop{animation:pop .45s forwards}
+
+  /* Mochilas */
+  .mochilas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mochila{background:#fff;border:3px solid var(--linea);border-radius:18px;padding:8px;text-align:center}
+  .mochila .cab{display:flex;align-items:center;gap:6px;justify-content:center;font-weight:bold;text-align:left}
+  .mochila .cab .ani{width:38px;height:38px;flex:none}
+  .mochila .cab small{display:block;font-weight:normal;font-size:11px;color:var(--gris)}
+  .mochila .bolsa{width:100%;height:110px;display:block;margin:2px 0}
+  .mochila .min{font-weight:bold;font-size:15px}
+  .mochila .lista{display:flex;flex-wrap:wrap;gap:12px 6px;justify-content:center;margin:8px 0 6px;min-height:20px}
+  .mochila .lista .burbuja{width:38px;height:38px}
+  .mochila .lista .burbuja svg{width:22px;height:22px}
+  .mochila.liviana{outline:4px dashed var(--verde);outline-offset:-1px}
+  .mochila.flash{animation:flash .6s}
+  @keyframes flash{50%{background:#fff3c4}}
+
+  /* Ruleta */
+  .rueda-wrap{display:flex;gap:12px;align-items:center}
+  #rueda{transition:transform 2.6s cubic-bezier(.15,.85,.2,1);transform-origin:70px 70px}
+  .movs{font-size:14px;margin-top:8px}
+  .movs div{padding:4px 0;border-top:2px dashed #eadfcc}
+
+  /* Validar */
+  .item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:2px dashed #eadfcc}
+  .item:first-of-type{border-top:none}
+  .item .ani{width:42px;height:42px;flex:none}
+  .item .txt{flex:1;font-size:14px;min-width:0}
+  .item .txt small{display:block;color:var(--gris)}
+  .like{border:3px solid var(--linea);border-radius:20px;background:#fff;font-weight:bold;padding:4px 10px;font-size:14px;display:flex;align-items:center;gap:4px;box-shadow:0 3px 0 var(--linea);flex:none}
+  .like svg{width:22px;height:22px}
+  .like.grande{background:#c9f2c9;padding:6px 12px;font-size:14px}
+  .like.dada{background:#ffd9e2;box-shadow:none}
+  .like[disabled]{opacity:.45;box-shadow:none}
+
+  /* Ranking */
+  .podio{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:6px 0 4px}
+  .podio .col{flex:1;max-width:110px;text-align:center;font-weight:bold;font-size:13px}
+  .podio .ani{width:54px;height:54px;margin:0 auto 2px}
+  .podio .base{border:3px solid var(--linea);border-bottom:none;border-radius:12px 12px 0 0;background:var(--amarillo);font-size:22px;display:flex;flex-direction:column;align-items:center;padding-top:4px}
+  .podio .base small{font-size:12px}
+  .rk{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:2px dashed #eadfcc;font-size:14px}
+  .rk:first-of-type{border-top:none}
+  .rk .pos{width:20px;font-weight:bold;text-align:center;flex:none}
+  .rk .ani{width:40px;height:40px;flex:none}
+  .rk .nom{flex:1;min-width:0}
+  .rk .nom small{display:block;color:var(--gris);font-size:12px}
+  .racha{display:inline-flex;align-items:center;gap:2px;font-weight:bold;flex:none}
+  .racha svg{width:22px;height:22px}
+  .racha.off{opacity:.35}
+  .fila{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:14px}
+  .fila .ani{width:30px;height:30px;flex:none}
+  .fila b{width:56px;overflow:hidden;text-overflow:ellipsis}
+  .fila .barra{flex:1;height:16px;border:2px solid var(--linea);border-radius:9px;background:#f3ead9;overflow:hidden;display:flex}
+  .fila .barra i{display:block;height:100%}
+  .grande{font-size:34px;font-weight:bold}
+  .medidor{height:18px;border:3px solid var(--linea);border-radius:10px;background:#f3ead9;overflow:hidden;position:relative;margin:6px 0}
+  .medidor i{display:block;height:100%}
+  .medidor .meta{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--linea)}
+
+  /* Premios */
+  .sueno .barra{height:22px;border:3px solid var(--linea);border-radius:12px;background:#f3ead9;overflow:hidden;margin:8px 0 4px}
+  .sueno .barra i{display:block;height:100%;background:repeating-linear-gradient(45deg,#5fd35f 0 12px,#4fbf4f 12px 24px);transition:width .6s}
+  .premio{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:2px dashed #eadfcc}
+  .premio:first-of-type{border-top:none}
+  .premio .ic{width:40px;height:40px;border:3px solid var(--linea);border-radius:12px;display:flex;align-items:center;justify-content:center;background:#fff3d6;flex:none}
+  .premio .ic svg{width:26px;height:26px}
+  .premio .txt{flex:1;font-size:14px}
+  .premio .txt small{display:block;color:var(--gris)}
+  .x{border:2px solid var(--linea);background:#fff;border-radius:8px;font-weight:bold;width:28px;height:28px;padding:0;flex:none}
+  .form{display:grid;grid-template-columns:1fr 70px;gap:8px;margin-top:8px}
+  .form input{font-family:inherit;font-size:15px;border:3px solid var(--linea);border-radius:10px;padding:6px 8px;width:100%}
+  .error{color:#c0392b;font-size:13px;min-height:16px;margin-top:4px}
+
+  /* Formularios */
+  .campo label{display:block;font-size:13px;font-weight:bold;margin:10px 0 4px}
+  .campo input,.campo select,.campo textarea{font-family:inherit;font-size:16px;border:3px solid var(--linea);border-radius:10px;padding:7px 9px;width:100%;background:#fff;color:var(--linea)}
+  .campo textarea{font-size:12px;height:110px;resize:none;word-break:break-all}
+  .dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:3px solid var(--linea);border-radius:12px;background:#fff;padding:5px 10px;font-weight:bold;font-size:14px}
+  .chip.on{background:var(--amarillo);box-shadow:0 3px 0 var(--linea);transform:translateY(-2px)}
+  .animales{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .animales button{border:3px solid var(--linea);border-radius:14px;background:#fff;padding:4px 2px;font-size:11px;font-weight:bold;display:flex;flex-direction:column;align-items:center}
+  .animales button .ani{width:42px;height:42px}
+  .animales button.on{background:#fff3c4;box-shadow:0 3px 0 var(--linea);transform:translateY(-2px)}
+  .icos{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .icos button{border:3px solid var(--linea);border-radius:12px;background:#fff;padding:4px;aspect-ratio:1}
+  .icos button.on{background:#fff3c4;box-shadow:0 3px 0 var(--linea)}
+  .icos svg{width:100%;height:100%;display:block}
+  .miembro{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:2px dashed #eadfcc}
+  .miembro:first-of-type{border-top:none}
+  .miembro .ani{width:44px;height:44px;flex:none}
+  .miembro .txt{flex:1;font-size:14px}
+  .miembro .txt small{display:block;color:var(--gris)}
+  .aviso-caja{background:#fff3c4;border:3px solid var(--linea);border-radius:14px;padding:10px;font-size:14px;margin-bottom:12px}
+
+  /* Navegación */
+  .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;display:flex;background:var(--amarillo);border-top:4px solid var(--linea);z-index:7;padding-bottom:env(safe-area-inset-bottom)}
+  .nav button{flex:1;border:none;background:none;padding:6px 0 8px;font-weight:bold;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px;border-right:3px solid var(--linea);position:relative}
+  .nav button:last-child{border-right:none}
+  .nav button svg{width:28px;height:28px}
+  .nav button.on{background:var(--naranja)}
+  .nav .badge{position:absolute;top:2px;left:50%;margin-left:6px;background:var(--rosa);color:#fff;border:2px solid var(--linea);border-radius:10px;font-size:10px;padding:0 5px}
+
+  /* Hoja modal y avisos */
+  .velo{position:fixed;inset:0;background:rgba(43,29,20,.45);z-index:15;display:none;align-items:flex-end;justify-content:center}
+  .velo.ver{display:flex}
+  .hoja{background:var(--fondo);border:4px solid var(--linea);border-bottom:none;border-radius:24px 24px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));width:100%;max-width:430px;max-height:90vh;overflow:auto}
+  .hoja .cab{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .hoja .cab .burbuja{width:64px;height:64px}
+  .hoja .cab .burbuja svg{width:38px;height:38px}
+  .hoja h3{margin:0 0 4px;font-size:19px}
+  .elegir{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin:8px 0}
+  .toast{position:fixed;left:50%;top:calc(74px + env(safe-area-inset-top));transform:translate(-50%,-30px);opacity:0;background:#fff;border:3px solid var(--linea);border-radius:16px;padding:8px 12px;font-weight:bold;font-size:15px;z-index:30;transition:all .3s;width:90%;max-width:390px;box-shadow:0 4px 0 var(--linea);display:flex;align-items:center;gap:10px;pointer-events:none}
+  .toast.ver{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+  .toast.alerta{background:#ffe1dc}
+  .toast .ani{width:48px;height:48px;flex:none}
+  .toast .tt{flex:1;line-height:1.25}
+
+  /* Escena del mochilero */
+  .esc{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;background:#bfe6ff;overflow:hidden}
+  .esc.ver{display:flex}
+  .esc .fondo{position:absolute;left:0;right:0;bottom:0;width:100%;height:60%}
+  .esc .cartel{position:relative;z-index:2;margin:calc(28px + env(safe-area-inset-top)) 16px 0;background:#fff;border:4px solid var(--linea);border-radius:20px;padding:14px;max-width:400px;text-align:center;box-shadow:0 5px 0 var(--linea);opacity:0;transform:translateY(-20px);transition:all .5s}
+  .esc .cartel.ver{opacity:1;transform:none}
+  .esc .cartel h3{margin:0 0 6px;font-size:21px}
+  .esc .cartel p{margin:0 0 12px;font-size:15px}
+  .viajero{position:absolute;bottom:20%;left:50%;width:210px;margin-left:-105px;z-index:3}
+  .viajero svg{width:100%;display:block}
+  .viajero .pasos{animation:bob .35s infinite alternate;transform-origin:center}
+  .viajero.quieto .pasos{animation:none}
+  @keyframes bob{to{transform:translateY(-5px) rotate(2deg)}}
+  .viajero.se-va{animation:irse 4.5s ease-in 1.2s forwards}
+  @keyframes irse{to{transform:translateX(110vw)}}
+  .viajero.vuelve{animation:volver 3s ease-out forwards}
+  @keyframes volver{from{transform:translateX(-110vw)}to{transform:none}}
+  .globo{position:absolute;bottom:100%;left:40%;background:#fff;border:3px solid var(--linea);border-radius:14px;padding:4px 10px;font-weight:bold;font-size:14px;white-space:nowrap;margin-bottom:4px}
+
+  /* Flash del día (estilo oferta relámpago) */
+  .flash-caja{border:3px solid var(--linea);border-radius:18px;overflow:hidden;margin-bottom:12px;background:#fff}
+  .flash-cab{background:linear-gradient(90deg,#e8452c,#ff8a3d);color:#fff;padding:8px 12px;display:flex;align-items:center;gap:8px}
+  .flash-cab b{font-size:18px;letter-spacing:.5px;flex:1}
+  .flash-cab .rayo{font-size:22px;animation:late 1s infinite}
+  @keyframes late{50%{transform:scale(1.25) rotate(-8deg)}}
+  .flash-cab small{font-size:11px;opacity:.95;text-align:right}
+  .fx{display:flex;align-items:center;gap:8px;padding:9px 10px;border-top:2px dashed #f3d2c4}
+  .fx:first-of-type{border-top:none}
+  .fx .ic{width:46px;height:46px;border:3px solid var(--linea);border-radius:12px;background:#fff3d6;flex:none;padding:4px}
+  .fx .ic svg{width:100%;height:100%}
+  .fx .txt{flex:1;min-width:0;font-size:14px;line-height:1.25}
+  .fx .txt b{display:block}
+  .fx .precio{font-size:13px}
+  .fx .precio s{color:var(--gris)}
+  .fx .precio .boost{color:#e8452c;font-weight:bold;font-size:16px}
+  .reloj{display:inline-block;background:#2b1d14;color:#ffcf5a;border-radius:6px;padding:0 5px;font-family:monospace;font-size:13px;font-weight:bold}
+  .cupo{display:inline-block;background:#ffe1dc;color:#c0392b;border-radius:6px;padding:0 5px;font-size:11px;font-weight:bold;margin-left:4px}
+  .fx .btn{padding:6px 10px;font-size:14px;background:#ffcf5a;flex:none}
+  .fx.tomada .ic,.fx.fin .ic{filter:saturate(.5)}
+  .fx.fin{opacity:.55}
+  .fx .quien{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:bold;flex:none;max-width:90px}
+  .fx .quien .ani{width:30px;height:30px}
+  .burbuja.esflash{animation:latido 1.2s infinite}
+  @keyframes latido{50%{box-shadow:0 0 0 5px rgba(232,69,44,.35)}}
+
+  /* Mamá: jueza, su animalito carga las maletas */
+  .mama-card{background:#fff;border:3px solid var(--linea);border-radius:18px;padding:10px;margin-bottom:12px}
+  .mama-card .fila-m{display:flex;align-items:center;gap:10px}
+  .mama-card .pet{width:120px;height:120px;flex:none;background:#fff3c4;border:3px solid var(--linea);border-radius:18px}
+  .mama-card .pet svg{width:100%;height:100%;display:block}
+  .mama-card h3{margin:0 0 4px;font-size:17px}
+  .mama-card .info{flex:1;font-size:13px;line-height:1.3}
+  .maletas{font-size:30px;font-weight:bold;line-height:1}
+  .maletas small{font-size:13px;font-weight:normal}
+  .mama-card .lista{display:flex;flex-wrap:wrap;gap:12px 6px;margin-top:10px;padding-top:8px;border-top:2px dashed #eadfcc}
+  .jueza{display:inline-block;background:#8f7cf0;color:#fff;border:2px solid var(--linea);border-radius:8px;font-size:10px;font-weight:bold;padding:0 5px;margin-left:3px}
+  .nv{display:inline-block;background:#c9f2c9;border:2px solid var(--linea);border-radius:8px;font-size:10px;font-weight:bold;padding:0 4px;margin-left:4px}
+
+  /* Paseos de mamá */
+  .paseo{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:2px dashed #eadfcc}
+  .paseo:first-of-type{border-top:none}
+  .paseo .ic{width:44px;height:44px;border:3px solid var(--linea);border-radius:12px;background:#d7f0ff;flex:none;padding:4px}
+  .paseo .ic svg{width:100%;height:100%}
+  .paseo .txt{flex:1;font-size:14px;min-width:0}
+  .paseo .txt small{display:block;color:var(--gris)}
+  .paseo .mini{height:10px;border:2px solid var(--linea);border-radius:6px;background:#f3ead9;overflow:hidden;margin-top:4px}
+  .paseo .mini i{display:block;height:100%;background:#5fd35f}
+  .alcancia{display:flex;align-items:center;gap:10px;background:#fff3c4;border:3px solid var(--linea);border-radius:14px;padding:8px 10px;margin:6px 0 8px}
+  .alcancia .grande{font-size:30px}
+
+  /* Confeti */
+  .confeti{position:fixed;top:-12px;width:9px;height:14px;z-index:50;pointer-events:none;animation:cae 1.8s ease-in forwards}
+  @keyframes cae{to{transform:translateY(105vh) rotate(720deg);opacity:.7}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="fallo" id="fallo">Cargando... Si este mensaje no desaparece, abre el archivo con <b>Google Chrome</b> actualizado (el visor de archivos o un navegador antiguo no ejecuta el JavaScript, por eso no se ven los animalitos).</div>
+
+  <div class="top">
+    <button class="icobtn" id="ajustesBtn" aria-label="Familia y ajustes"></button>
+    <div class="logo"><span class="logo-ic" id="logoIc"></span><span class="logo-tx">Livia<small id="famNom">Familia</small></span></div>
+    <div class="pts" id="misPts">0 pts</div>
+    <button class="soy" id="soyBtn" aria-label="Cambiar de perfil"><span id="soyCara"></span><span id="soyNom"></span></button>
+  </div>
+
+  <!-- ========== CASA: anotar y crear tareas ========== -->
+  <section class="pantalla" id="p-casa">
+    <div id="flashCaja"></div>
+    <h2>¿Quién se encarga?</h2>
+    <p class="sub">Toca a la persona, luego toca una tarea: la carga sube a la espalda de su animalito. Lo que no tiene dueño cae en la espalda del animalito de mamá.</p>
+    <div class="personas" id="elegirResp"></div>
+    <div class="escenario">
+      <div class="esc-tit"><b id="mascotaTit">Mascota</b><span id="mascotaEstado"></span></div>
+      <div class="stage" id="stage">
+        <div class="sombra"></div>
+        <button class="bicho" id="bicho" aria-label="Mascota"></button>
+        <div id="hots"></div>
+      </div>
+      <div class="carga-txt" id="cargaTxt"></div>
+    </div>
+    <div class="tarjeta" style="margin-top:12px">
+      <h3>Tareas</h3>
+      <div class="nota">Nivel: <span class="nivel bajo">Bajo 5 pts</span> <span class="nivel medio">Medio 10 pts</span> <span class="nivel alto">Alto 20 pts</span></div>
+      <div id="listaTareas"></div>
+      <button class="btn prim" id="nuevaTarea" style="margin-top:8px">+ Agregar tarea</button>
+    </div>
+  </section>
+
+  <!-- ========== MOCHILAS + RULETA ========== -->
+  <section class="pantalla" id="p-mochilas">
+    <h2>Las mochilas de la familia</h2>
+    <p class="sub">Toca una maleta de mamá para llevártela (+5). Toca tu burbuja cuando termines: mamá la confirma con un 👍 y la maleta se va.</p>
+    <div id="mamaMochila"></div>
+    <div class="mochilas" id="mochilas"></div>
+    <div class="tarjeta" style="margin-top:12px">
+      <h3>Ruleta del domingo</h3>
+      <div class="rueda-wrap">
+        <svg width="140" height="150" viewBox="0 0 140 150" aria-label="Ruleta">
+          <g transform="translate(0,8)"><g id="rueda"></g></g>
+          <path d="M70 0 L60 18 L80 18 Z" fill="#2b1d14"/>
+        </svg>
+        <div style="flex:1">
+          <div id="quienGira" style="font-size:14px;margin-bottom:8px"></div>
+          <button class="btn prim" id="girar">Girar la ruleta</button>
+        </div>
+      </div>
+      <div class="movs" id="movs"></div>
+    </div>
+  </section>
+
+  <!-- ========== VALIDAR ========== -->
+  <section class="pantalla" id="p-validar">
+    <h2>¿Lo hizo de verdad?</h2>
+    <p class="sub" id="validarSub">Mamá confirma: si vio que la tarea se hizo, da 👍 y la maleta se va de la espalda de su animalito.</p>
+    <div class="tarjeta" id="porConfirmar"></div>
+    <div class="tarjeta" id="confirmadas"></div>
+  </section>
+
+  <!-- ========== RANKING ========== -->
+  <section class="pantalla" id="p-ranking">
+    <h2>Ranking y rachas</h2>
+    <p class="sub" id="faltan"></p>
+    <div class="tarjeta"><div class="podio" id="podio"></div><div id="rankLista"></div></div>
+    <div class="tarjeta"><h3>Los animalitos</h3><div class="nota">1 día sin tareas: te extraña · 2 días: empaca la mochila · 3 días: se va de mochilero.</div><div id="mascotas"></div></div>
+    <div class="tarjeta">
+      <h3>Carga de esta semana</h3>
+      <div id="horas"></div>
+      <div style="font-size:12px;color:var(--gris);margin-top:6px"><span style="display:inline-block;width:12px;height:12px;background:#2b1d14;border-radius:3px;vertical-align:-1px"></span> hecho &nbsp; <span style="display:inline-block;width:12px;height:12px;background:#d3c6b0;border-radius:3px;vertical-align:-1px"></span> pendiente</div>
+    </div>
+    <div class="tarjeta" style="text-align:center" id="mamaCaja"></div>
+    <div class="tarjeta" id="historial"></div>
+  </section>
+
+  <!-- ========== PREMIOS ========== -->
+  <section class="pantalla" id="p-premios">
+    <h2>Paseos y premios</h2>
+    <p class="sub">Los puntos llegan el domingo. Cada punto cuenta doble: para tus premios y para la alcancía de los paseos de mamá.</p>
+    <div class="tarjeta" id="paseos"></div>
+    <div class="tarjeta" id="premiosMios"></div>
+    <div class="tarjeta" id="premiosNinos"></div>
+  </section>
+
+  <!-- ========== FAMILIA / AJUSTES ========== -->
+  <section class="pantalla" id="p-familia">
+    <h2>Nuestra familia</h2>
+    <p class="sub">Cada persona pone su nombre, su parentesco y elige su animalito.</p>
+    <div id="bienvenida"></div>
+    <div class="tarjeta">
+      <div class="campo"><label for="famInput">Nombre de la familia</label><input id="famInput" maxlength="30" placeholder="Familia Quispe"></div>
+    </div>
+    <div class="tarjeta"><h3>Miembros</h3><div id="miembros"></div><button class="btn prim" id="nuevoMiembro" style="margin-top:8px">+ Agregar miembro</button></div>
+    <div class="tarjeta">
+      <h3 id="hAvisos"></h3>
+      <div class="nota">Los animalitos te avisan si tu racha está en peligro o si alguien espera tu 👍.</div>
+      <div id="estadoAvisos" style="font-size:14px;margin-bottom:8px"></div>
+      <div class="campo"><label for="horaAviso">Hora del recordatorio diario</label>
+        <select id="horaAviso"><option value="7">7:00</option><option value="12">12:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option></select></div>
+      <button class="btn ancho" id="activarAvisos">Activar notificaciones</button>
+      <button class="btn ancho" id="probarAviso">Probar un aviso</button>
+    </div>
+    <div class="tarjeta">
+      <h3>Usar en varios celulares (sin internet)</h3>
+      <div class="nota">Los datos viven en este celular. Para pasarlos a otro: envía el archivo o el código por WhatsApp o Bluetooth. Al cargarlo, los datos se UNEN (no se borra nada).</div>
+      <div class="fila2"><button class="btn" id="expArchivo">Enviar archivo</button><button class="btn" id="impArchivo">Cargar archivo</button></div>
+      <div class="fila2" style="margin-top:10px"><button class="btn" id="expCodigo">Copiar código</button><button class="btn" id="impCodigo">Pegar código</button></div>
+      <input type="file" id="archivo" accept=".json,.txt,application/json,text/plain" style="display:none">
+    </div>
+    <div class="tarjeta">
+      <h3>Datos para el piloto</h3>
+      <div class="nota">Registro anónimo (sin nombres, solo parentesco) para abrir en Excel o Python.</div>
+      <button class="btn ancho" id="csv">Descargar registro CSV</button>
+    </div>
+    <div class="tarjeta">
+      <h3>Modo demo (para el jurado)</h3>
+      <div id="relojDemo" style="font-size:14px;margin-bottom:6px"></div>
+      <div class="fila2"><button class="btn" id="masDia">Adelantar 1 día</button><button class="btn" id="diaReal">Volver a hoy</button></div>
+      <button class="btn ancho" id="cerrarYa">Cerrar la semana ahora</button>
+      <div class="fila2" style="margin-top:10px"><button class="btn" id="cargarDemo">Familia de ejemplo</button><button class="btn peligro" id="desdeCero">Empezar de cero</button></div>
+    </div>
+  </section>
+
+  <nav class="nav" id="nav">
+    <button data-p="casa"><span id="ni1"></span>Casa</button>
+    <button data-p="mochilas"><span id="ni2"></span>Mochilas</button>
+    <button data-p="validar"><span id="ni3"></span>Validar</button>
+    <button data-p="ranking"><span id="ni4"></span>Ranking</button>
+    <button data-p="premios"><span id="ni5"></span>Premios</button>
+  </nav>
+</div>
+
+<div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>
+<div class="toast" id="toast"></div>
+<div class="esc" id="esc">
+  <svg class="fondo" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" stroke="#2b1d14" stroke-width="3.5" stroke-linejoin="round">
+    <path d="M-10 170 L70 60 L130 140 L200 40 L290 150 L340 90 L410 160 L410 300 L-10 300Z" fill="#9b8fd6"/>
+    <path d="M180 68 L200 40 L222 70 L210 64 L200 74 L190 64Z" fill="#fff"/>
+    <path d="M-10 190 Q100 140 200 180 T410 170 L410 300 L-10 300Z" fill="#a6e070"/>
+    <path d="M-10 230 Q200 205 410 230 L410 270 Q200 245 -10 270Z" fill="#e8c890"/>
+    <path d="M-10 270 L410 270 L410 300 L-10 300Z" fill="#79c84b"/>
+  </svg>
+  <div class="cartel" id="escCartel"></div>
+  <div class="viajero" id="viajero"></div>
+</div>
+
+<script>
+"use strict";
+/* =========================================================
+   0. DIBUJOS: íconos de tareas y animalitos (SVG, sin internet)
+   ========================================================= */
+const S = 'stroke="#2b1d14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+const ICO = {
+  cocinar:`<g ${S}><path d="M8 20 h32 v12 q0 10-10 10 h-12 q-10 0-10-10z" fill="#ff8a5c"/><path d="M4 22 h4 M40 22 h4"/><path d="M10 20 q14-10 28 0z" fill="#ffb38f"/><circle cx="24" cy="12" r="3" fill="#ffb38f"/></g>`,
+  platos:`<g ${S}><ellipse cx="24" cy="28" rx="20" ry="13" fill="#fff"/><ellipse cx="24" cy="28" rx="11" ry="7" fill="#d7f0ff"/><path d="M38 6 l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#ffd23f" stroke-width="2"/></g>`,
+  agua:`<g ${S}><path d="M8 16 h32 l-4 26 h-24z" fill="#5b8def"/><ellipse cx="24" cy="16" rx="16" ry="5" fill="#9fd3ff"/><path d="M8 16 q16-20 32 0" fill="none"/></g>`,
+  ropa:`<g ${S}><path d="M16 6 l-12 8 5 9 5-3 v22 h20 v-22 l5 3 5-9 -12-8 q-8 8-16 0z" fill="#3fcf8e"/></g>`,
+  lena:`<g ${S}><rect x="4" y="26" width="36" height="12" rx="6" fill="#b5713f" transform="rotate(-12 22 32)"/><rect x="8" y="16" width="36" height="12" rx="6" fill="#c98550" transform="rotate(10 26 22)"/><circle cx="40" cy="25" r="5" fill="#f1c58f"/></g>`,
+  bebe:`<g ${S}><rect x="14" y="16" width="20" height="26" rx="6" fill="#bfe6ff"/><rect x="16" y="10" width="16" height="7" rx="2" fill="#ff8a5c"/><path d="M20 10 q4-10 8 0z" fill="#ffd9a8"/><path d="M14 26 h8 M14 32 h8" stroke-width="2"/></g>`,
+  escoba:`<g ${S}><path d="M32 4 L22 24" fill="none"/><path d="M12 24 h18 l5 18 h-27z" fill="#ffd23f"/><path d="M15 32 l-2 10 M21 30 v12 M27 30 l2 12" fill="none" stroke-width="2"/></g>`,
+  hierba:`<g ${S}><path d="M10 42 q2-18 4-30 q4 14 6 30z M20 42 q2-22 10-34 q-2 18 0 34z M30 42 q6-16 12-22 q-6 12 -5 22z" fill="#5fd35f"/><path d="M6 42 h36"/></g>`,
+  abuela:`<g ${S}><circle cx="24" cy="18" r="10" fill="#f0c39a"/><path d="M14 16 q0-12 10-12 q10 0 10 12 q-4-4-10-4 q-6 0-10 4z" fill="#ddd"/><path d="M10 44 q0-14 14-14 q14 0 14 14z" fill="#8f7cf0"/><path d="M38 28 v16" stroke-width="3"/></g>`,
+  casa:`<g ${S}><path d="M6 22 L24 6 L42 22 Z" fill="#d9573e"/><rect x="10" y="22" width="28" height="20" fill="#efc58a"/><rect x="20" y="28" width="8" height="14" fill="#8a5a3b"/></g>`,
+  mochila:`<g ${S}><path d="M18 12 q0-8 6-8 q6 0 6 8" fill="none"/><rect x="9" y="12" width="30" height="32" rx="8" fill="#ff8a5c"/><rect x="15" y="28" width="18" height="10" rx="3" fill="#ffd23f"/></g>`,
+  corazon:`<g ${S}><path d="M24 42 C6 30 6 12 16 12 C20 12 24 17 24 17 C24 17 28 12 32 12 C42 12 42 30 24 42Z" fill="#ff6b8a"/></g>`,
+  estrella:`<g ${S}><path d="M24 4 l6 13 14 2-10 10 3 14-13-7-13 7 3-14-10-10 14-2z" fill="#ffd23f"/></g>`,
+  lista:`<g ${S}><rect x="8" y="6" width="32" height="38" rx="5" fill="#fff"/><path d="M15 16 h18 M15 24 h18 M15 32 h12"/><rect x="18" y="2" width="12" height="7" rx="2" fill="#ffd23f"/></g>`,
+  cama:`<g ${S}><rect x="4" y="24" width="40" height="12" rx="3" fill="#8f7cf0"/><rect x="6" y="16" width="14" height="10" rx="4" fill="#fff"/><path d="M4 36 v6 M44 36 v6"/></g>`,
+  libro:`<g ${S}><path d="M6 10 q9-4 18 2 q9-6 18-2 v28 q-9-4-18 2 q-9-6-18-2z" fill="#5b8def"/><path d="M24 12 v28"/></g>`,
+  taza:`<g ${S}><path d="M8 16 h26 v14 q0 10-13 10 q-13 0-13-10z" fill="#fff"/><path d="M34 20 q8 0 8 6 q0 6-8 6" fill="none"/><path d="M15 4 q3 4 0 8 M23 4 q3 4 0 8" fill="none" stroke-width="2"/></g>`,
+  sol:`<g ${S}><circle cx="24" cy="24" r="10" fill="#ffd23f"/><path d="M24 4v6 M24 38v6 M4 24h6 M38 24h6 M10 10l4 4 M34 34l4 4 M38 10l-4 4 M10 38l4-4"/></g>`,
+  pelota:`<g ${S}><circle cx="24" cy="24" r="17" fill="#ff6b6b"/><path d="M8 20 q16 8 32 0" fill="none" stroke="#fff" stroke-width="4"/></g>`,
+  fuego:`<g ${S}><path d="M24 44 c-10 0-16-7-16-15 c0-8 6-12 8-20 c3 4 4 8 4 11 c2-3 4-7 4-14 c8 6 12 15 12 23 c0 8-6 15-12 15z" fill="#ff8a3d"/><path d="M24 44 c-5 0-8-3-8-8 c0-4 3-6 5-10 c1 3 3 5 3 5 c1-2 2-4 2-6 c4 4 6 7 6 11 c0 5-3 8-8 8z" fill="#ffd23f" stroke-width="2"/></g>`,
+  trofeo:`<g ${S}><path d="M14 6 h20 v10 q0 12-10 12 q-10 0-10-12z" fill="#ffd23f"/><path d="M14 10 h-6 q0 10 8 10 M34 10 h6 q0 10-8 10" fill="none"/><path d="M24 28 v8"/><rect x="14" y="36" width="20" height="7" rx="2" fill="#b5713f"/></g>`,
+  pulgar:`<g ${S}><rect x="5" y="21" width="9" height="21" rx="2" fill="#5b8def"/><path d="M14 22 l8-14 q4-2 5 3 l-2 9 h12 q5 0 4 5 l-3 14 q-1 4-5 4 h-19z" fill="#ffd9a8"/></g>`,
+  engranaje:`<g ${S}><path d="M24.0 8.5 L28.1 3.4 L32.0 4.6 L32.6 11.1 L35.0 13.0 L41.5 12.3 L43.4 16.0 L39.2 21.0 L39.5 24.0 L44.6 28.1 L43.4 32.0 L36.9 32.6 L35.0 35.0 L35.7 41.5 L32.0 43.4 L27.0 39.2 L24.0 39.5 L19.9 44.6 L16.0 43.4 L15.4 36.9 L13.0 35.0 L6.5 35.7 L4.6 32.0 L8.8 27.0 L8.5 24.0 L3.4 19.9 L4.6 16.0 L11.1 15.4 L13.0 13.0 L12.3 6.5 L16.0 4.6 L21.0 8.8Z" fill="#b9c2c9"/><circle cx="24" cy="24" r="6.5" fill="#fff"/></g>`,
+  brote:`<g ${S}><path d="M24 44 V22" fill="none" stroke-width="3.5"/><path d="M24 26 C10 26 5 16 6 8 C16 8 24 14 24 26Z" fill="#9dbb59"/><path d="M24 22 C36 22 42 12 41 4 C30 4 24 10 24 22Z" fill="#5aa83a"/><path d="M14 44 h20" stroke-width="3.5"/></g>`,
+  campana:`<g ${S}><path d="M12 34 v-12 q0-12 12-12 q12 0 12 12 v12 l4 4 h-32z" fill="#ffd23f"/><path d="M20 42 q4 5 8 0" fill="none"/><path d="M24 10 v-4"/></g>`,
+  lapiz:`<g ${S}><path d="M10 38 l2-9 20-20 7 7 -20 20z" fill="#ffd23f"/><path d="M28 13 l7 7" fill="none"/><path d="M10 38 l2-9 7 7z" fill="#f1c58f"/></g>`,
+  check:`<g ${S}><circle cx="24" cy="24" r="18" fill="#5fd35f"/><path d="M15 24 l6 6 12-12" fill="none" stroke="#fff" stroke-width="4"/></g>`,
+};
+const ICONOS_TAREA = ["cocinar","platos","agua","ropa","lena","bebe","escoba","hierba","abuela","casa","libro","pelota","cama","taza","corazon","estrella","sol","lista"];
+const svg = (k, cls = "") => `<svg class="${cls}" viewBox="0 0 48 48">${ICO[k] || ICO.estrella}</svg>`;
+
+/* Animalitos: cuerpo + posición de ojos/boca para poner la cara según el ánimo */
+const ANI = {
+  llama:{ n:"Llama", g:"a", col:"#f3e6cf", ojos:[[24,31],[36,31]], boca:48,
+    c:`<path d="M17 22 l-3-17 q6 2 8 15z" fill="#f3e6cf"/><path d="M43 22 l3-17 q-6 2-8 15z" fill="#f3e6cf"/><circle cx="14" cy="6" r="3.5" fill="#ff6b8a"/><circle cx="46" cy="6" r="3.5" fill="#5b8def"/><ellipse cx="30" cy="34" rx="16" ry="20" fill="#f3e6cf"/><path d="M19 20 q3-8 7-5 q4-7 8 0 q5-3 7 5 q-11 4-22 0z" fill="#fff"/><ellipse cx="30" cy="45" rx="10" ry="7" fill="#e9d4b0"/><path d="M27 43 h1 M32 43 h1"/>` },
+  cuy:{ n:"Cuy", g:"o", col:"#c98550", ojos:[[22,33],[38,33]], boca:46,
+    c:`<ellipse cx="13" cy="22" rx="6" ry="5" fill="#e8a07a"/><ellipse cx="47" cy="22" rx="6" ry="5" fill="#e8a07a"/><ellipse cx="30" cy="36" rx="23" ry="19" fill="#c98550"/><path d="M30 18 q8 6 7 19 q-1 10 -7 15 q-6-5 -7-15 q-1-13 7-19z" fill="#fff3e0" stroke="none"/><ellipse cx="30" cy="41" rx="3" ry="2" fill="#ff8fa3"/>` },
+  tortuga:{ n:"Tortuga", g:"a", col:"#5a9e3c", ojos:[[23,28],[37,28]], boca:37,
+    c:`<ellipse cx="30" cy="52" rx="26" ry="10" fill="#5a9e3c"/><path d="M14 50 l6-6 h8 l4 6 M34 50 l4-6 h8 l6 6" fill="none" stroke-width="2"/><circle cx="30" cy="30" r="17" fill="#8fd17a"/>` },
+  pinguino:{ n:"Pingüino", g:"o", col:"#2f3446", ojos:[[24,29],[36,29]], boca:46,
+    c:`<ellipse cx="30" cy="33" rx="22" ry="24" fill="#2f3446"/><path d="M30 17 q14-2 15 14 q0 18-15 20 q-15-2-15-20 q1-16 15-14z" fill="#fff"/><path d="M26 36 h8 l-4 5z" fill="#ffa23f"/>` },
+  pollito:{ n:"Pollito", g:"o", col:"#ffd23f", ojos:[[23,30],[37,30]], boca:46,
+    c:`<path d="M27 13 q2-9 5-1 q4-5 4 3" fill="none"/><circle cx="30" cy="34" r="21" fill="#ffd23f"/><path d="M9 34 q-6 5 1 11 M51 34 q6 5-1 11" fill="none"/><path d="M25 36 l5-4 5 4 -5 4z" fill="#ff8a3d"/><circle cx="18" cy="40" r="3" fill="#ffb38f" stroke="none"/><circle cx="42" cy="40" r="3" fill="#ffb38f" stroke="none"/>` },
+  burro:{ n:"Burro", g:"o", col:"#a9a3a0", ojos:[[23,30],[37,30]], boca:51,
+    c:`<path d="M19 20 q-9-12-6-19 q9 4 10 17z" fill="#a9a3a0"/><path d="M41 20 q9-12 6-19 q-9 4-10 17z" fill="#a9a3a0"/><path d="M17 14 q-2-6-1-9 M43 14 q2-6 1-9" fill="none" stroke="#ff9fb2" stroke-width="2"/><ellipse cx="30" cy="33" rx="16" ry="19" fill="#a9a3a0"/><path d="M24 16 q6-6 12 0 l-6 6z" fill="#5c5552"/><ellipse cx="30" cy="46" rx="12" ry="9" fill="#e4ddd6"/><circle cx="26" cy="44" r="1.3" fill="#2b1d14" stroke="none"/><circle cx="34" cy="44" r="1.3" fill="#2b1d14" stroke="none"/>` },
+  caballito:{ n:"Caballito", g:"o", col:"#b5713f", ojos:[[24,30],[36,30]], boca:51,
+    c:`<path d="M20 18 l-2-11 7 6z" fill="#b5713f"/><path d="M40 18 l2-11 -7 6z" fill="#b5713f"/><ellipse cx="30" cy="33" rx="15" ry="20" fill="#b5713f"/><path d="M22 13 q8-7 16 0 q-2 6-8 8 q-6-2-8-8z" fill="#4a2c1a"/><path d="M15 24 q-5 11 0 22" fill="none" stroke="#4a2c1a" stroke-width="4"/><ellipse cx="30" cy="46" rx="11" ry="8" fill="#d89a66"/><circle cx="26" cy="45" r="1.3" fill="#2b1d14" stroke="none"/><circle cx="34" cy="45" r="1.3" fill="#2b1d14" stroke="none"/>` },
+  oso:{ n:"Oso andino", g:"o", col:"#2f2a2a", ojos:[[23,29],[37,29]], boca:47,
+    c:`<circle cx="13" cy="17" r="6" fill="#2f2a2a"/><circle cx="47" cy="17" r="6" fill="#2f2a2a"/><circle cx="30" cy="34" r="20" fill="#2f2a2a"/><path d="M17 28 q5-8 12-1 q-3 5-12 1z M31 27 q7-7 12 1 q-9 4-12-1z" fill="#f0d9a8" stroke="none"/><ellipse cx="30" cy="43" rx="9" ry="7" fill="#f0d9a8"/><ellipse cx="30" cy="39" rx="3" ry="2" fill="#2b1d14"/>` },
+  perro:{ n:"Perrito", g:"o", col:"#e0b07a", ojos:[[23,30],[37,30]], boca:45,
+    c:`<circle cx="30" cy="33" r="19" fill="#e0b07a"/><path d="M13 19 q-9 4-4 21 q7 2 8-7z" fill="#8a5a3b"/><path d="M47 19 q9 4 4 21 q-7 2-8-7z" fill="#8a5a3b"/><ellipse cx="30" cy="41" rx="9" ry="7" fill="#f7dcb5"/><ellipse cx="30" cy="38" rx="3.5" ry="2.5" fill="#2b1d14"/>` },
+  gato:{ n:"Gatito", g:"o", col:"#f2a65a", ojos:[[23,32],[37,32]], boca:44,
+    c:`<path d="M13 24 l1-17 13 9z" fill="#f2a65a"/><path d="M47 24 l-1-17 -13 9z" fill="#f2a65a"/><circle cx="30" cy="35" r="19" fill="#f2a65a"/><path d="M23 19 l2 5 M30 17 v6 M37 19 l-2 5" fill="none" stroke="#c46a1c" stroke-width="2.5"/><path d="M28 39 h4 l-2 2z" fill="#ff8fa3" stroke-width="2"/><path d="M6 39 h11 M7 45 l10-3 M54 39 h-11 M53 45 l-10-3" fill="none" stroke-width="1.5"/>` },
+  conejo:{ n:"Conejo", g:"o", col:"#ffffff", ojos:[[23,34],[37,34]], boca:47,
+    c:`<ellipse cx="21" cy="13" rx="5" ry="13" fill="#fff"/><ellipse cx="39" cy="13" rx="5" ry="13" fill="#fff"/><ellipse cx="21" cy="14" rx="2" ry="8" fill="#ffb3c4" stroke="none"/><ellipse cx="39" cy="14" rx="2" ry="8" fill="#ffb3c4" stroke="none"/><circle cx="30" cy="37" r="18" fill="#fff"/><ellipse cx="30" cy="41" rx="3" ry="2" fill="#ff8fa3"/>` },
+  condor:{ n:"Cóndor", g:"o", col:"#2b2b2b", ojos:[[24,30],[36,30]], boca:48,
+    c:`<path d="M10 50 q-6-24 20-26 q26 2 20 26z" fill="#2b2b2b"/><path d="M14 46 q16 8 32 0 q0 6-16 8 q-16-2-16-8z" fill="#fff"/><circle cx="30" cy="30" r="13" fill="#e89a8a"/><path d="M27 34 q3 10 6 0z" fill="#f2c35a"/>` },
+  cerdo:{ n:"Cerdito", g:"o", col:"#d48fc4", ojos:[[24,30],[36,30]], boca:46, c:"" },
+};
+// Cada integrante debe tener una mascota exclusiva.
+const animalesOcupados = (exceptoId = null) => new Set(MIEM().filter(m => m.id !== exceptoId).map(m => m.animal));
+const primerAnimalLibre = (exceptoId = null) => Object.keys(ANI).find(k => !animalesOcupados(exceptoId).has(k)) || "";
+const animalDisponible = (animal, miembroId = null) => !animalesOcupados(miembroId).has(animal);
+const ANIMOS = { feliz:"Feliz", preocupado:"Un poco preocupado", triste:"Triste y cansado", agotado:"Agotado de tanto cargar", ido:"Se fue de mochilero" };
+
+function cara(tipo, animo){
+  const a = ANI[tipo] || ANI.pollito, [[x1,y1],[x2,y2]] = a.ojos, b = a.boca;
+  const ojo = (x, y) => animo === "dormido"
+    ? `<path d="M${x-3.5} ${y} q3.5 3 7 0" fill="none" stroke="#2b1d14" stroke-width="2.5"/>`
+    : `<ellipse cx="${x}" cy="${y}" rx="2.8" ry="3.5" fill="#2b1d14" stroke="none"/><circle cx="${x+1}" cy="${y-1.2}" r="1" fill="#fff" stroke="none"/>`;
+  let s = ojo(x1,y1) + ojo(x2,y2);
+  if(animo === "feliz") s += `<path d="M25 ${b} q5 6 10 0" fill="none" stroke="#2b1d14" stroke-width="2.3"/><ellipse cx="17" cy="${b-2}" rx="3.5" ry="2" fill="#f49a9a" opacity=".8" stroke="none"/><ellipse cx="43" cy="${b-2}" rx="3.5" ry="2" fill="#f49a9a" opacity=".8" stroke="none"/>`;
+  else if(animo === "preocupado") s += `<path d="M25 ${b+2} q5-2 10 0" fill="none" stroke="#2b1d14" stroke-width="2.3"/><path d="M${x1-5} ${y1-6} l6 2 M${x2+5} ${y2-6} l-6 2" fill="none" stroke="#2b1d14" stroke-width="2.5"/><path d="M48 8 q-5 8 0 10 q5-3 0-10z" fill="#70c8ef" stroke="#2b1d14" stroke-width="1"/>`;
+  else if(animo === "triste") s += `<path d="M25 ${b+5} q5-6 10 0" fill="none" stroke="#2b1d14" stroke-width="2.5"/><path d="M${x1-5} ${y1-5} l7-3 M${x2+5} ${y2-5} l-7-3" fill="none" stroke="#2b1d14" stroke-width="2.5"/><path d="M${x1+1} ${y1+5} q-4 7 0 10 q4-3 0-10z M${x2+1} ${y2+5} q-4 7 0 10 q4-3 0-10z" fill="#70c8ef" stroke="#2b1d14" stroke-width=".8"/>`;
+  else if(animo === "agotado") s += `<path d="M25 ${b+5} q5-5 10 0" fill="none" stroke="#2b1d14" stroke-width="2.5"/><path d="M${x1-5} ${y1-7} l7 3 M${x2+5} ${y2-7} l-7 3" fill="none" stroke="#2b1d14" stroke-width="2.5"/><path d="M10 3 q-4 6 0 8 q4-2 0-8z" fill="#70c8ef"/><path d="M48 28 q-4 6 0 8 q4-2 0-8z" fill="#70c8ef"/>`;
+  return s;
+}
+const animalSVG = (tipo, animo = "feliz", cls = "ani") =>
+  `<svg class="${cls}" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet">${cuerpoSVG(tipo, animo, 0)}</svg>`;
+const fueSVG = (cls = "ani") => `<svg class="${cls}" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="#f3ead9" stroke="#2b1d14" stroke-width="3" stroke-dasharray="5 5"/>
+  <g fill="#b9a585"><ellipse cx="18" cy="44" rx="3.5" ry="4.5"/><ellipse cx="26" cy="36" rx="3.5" ry="4.5"/><ellipse cx="34" cy="28" rx="3.5" ry="4.5"/><ellipse cx="42" cy="20" rx="3.5" ry="4.5"/></g>
+  <g ${S} transform="translate(33,30) scale(.42)"><path d="M18 12 q0-8 6-8 q6 0 6 8" fill="none"/><rect x="9" y="12" width="30" height="32" rx="8" fill="#ff8a5c"/></g></svg>`;
+function mochileroSVG(tipo, animo){
+  return `<svg viewBox="0 0 220 200" style="overflow:visible"><g class="pasos">${cuerpoSVG(tipo, animo, 3)}<path d="M200 60 l10 130" stroke="#8a5a3b" stroke-width="5" stroke-linecap="round"/><circle cx="200" cy="60" r="5" fill="#ff6b8a" stroke="#2b1d14" stroke-width="2"/></g></svg>`;
+}
+/* Cuerpo entero con el bulto (aguayo) en la espalda: más tareas = bulto más alto */
+const FORMA = { llama:"cuello", burro:"cuello", caballito:"cuello", cuy:"cuadru", perro:"cuadru", gato:"cuadru", oso:"cuadru", conejo:"cuadru", pollito:"ave", pinguino:"ave", condor:"ave", tortuga:"tortuga", cerdo:"cuadru" };
+const AGUAYO = ["#e8734a","#d4537e","#5b8def","#ffd23f","#3fcf8e","#8f7cf0"];
+/* ANIMALITOS estilo "mochi": cuerpo redondo y curvo, patitas pegadas, línea suave del mismo tono (sin borde negro) */
+const tono = (hex, f) => { const n = parseInt(hex.slice(1), 16); return "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f >= 1 ? v + (255 - v) * (f - 1) : v * f))).toString(16).padStart(2, "0")).join(""); };
+const blob = (cx, cy, rx, ry, k = .62) => `M${cx - rx} ${cy} C${cx - rx} ${cy - ry * k} ${cx - rx * k} ${cy - ry} ${cx} ${cy - ry} C${cx + rx * k} ${cy - ry} ${cx + rx} ${cy - ry * k} ${cx + rx} ${cy} C${cx + rx} ${cy + ry * k} ${cx + rx * k} ${cy + ry} ${cx} ${cy + ry} C${cx - rx * k} ${cy + ry} ${cx - rx} ${cy + ry * k} ${cx - rx} ${cy}Z`;
+const pata = (x, top, bottom, w) => `M${x - w} ${top} V${bottom - w * .7} Q${x - w} ${bottom} ${x} ${bottom} Q${x + w} ${bottom} ${x + w} ${bottom - w * .7} V${top}Z`;
+const forma = (d, fill, line, extra = "") => `<path d="${d}" fill="${fill}" stroke="${line}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+const raya = (d, line, w = 2.5) => `<path d="${d}" fill="none" stroke="${line}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+/* Carita: ojos ovalados, cachetes y gestos según el ánimo */
+function carita(x, y, animo, o = {}){
+  const sep = o.sep || 22, ojo = o.ojo || "#2b1d14", L = x - sep / 2, R = x + sep / 2, my = y + (o.boca || 16);
+  let s = "";
+  if(animo === "dormido" || animo === "agotado")
+    s += raya(`M${L - 4} ${y} q4 3.5 8 0 M${R - 4} ${y} q4 3.5 8 0`, ojo, 2.6);
+  else s += `<ellipse cx="${L}" cy="${y}" rx="3.3" ry="5" fill="${ojo}"/><ellipse cx="${R}" cy="${y}" rx="3.3" ry="5" fill="${ojo}"/><circle cx="${L + 1}" cy="${y - 2}" r="1.1" fill="#fff"/><circle cx="${R + 1}" cy="${y - 2}" r="1.1" fill="#fff"/>`;
+  if(animo === "feliz"){
+    s += `<ellipse cx="${L - 7}" cy="${y + 9}" rx="5" ry="3" fill="#ff8fb0" opacity=".55"/><ellipse cx="${R + 7}" cy="${y + 9}" rx="5" ry="3" fill="#ff8fb0" opacity=".55"/>`;
+    if(!o.sinBoca) s += raya(`M${x - 5} ${my} q5 5 10 0`, ojo, 2.3);
+  } else if(animo === "preocupado"){
+    s += raya(`M${L - 5} ${y - 10} l8 -3 M${R + 5} ${y - 10} l-8 -3`, ojo, 2.3);
+    if(!o.sinBoca) s += raya(`M${x - 5} ${my + 1} q2.5 -2 5 0 q2.5 2 5 0`, ojo, 2.2);
+  } else if(animo === "triste" || animo === "agotado"){
+    s += raya(`M${L - 5} ${y - 7} l8 -4 M${R + 5} ${y - 7} l-8 -4`, ojo, 2.3);
+    if(!o.sinBoca) s += raya(`M${x - 5} ${my + 3} q5 -5 10 0`, ojo, 2.3);
+    if(animo === "triste") s += `<path d="M${R} ${y + 6} q-3.5 6 0 8.5 q3.5 -2.5 0 -8.5z" fill="#9fd8f0" stroke="#5aa9c9" stroke-width="1"/>`;
+  }
+  return s;
+}
+
+/* Cada animal: dibujo, dónde va la cara (fx, fy) y dónde se apilan las maletas (bx, by) */
+const ANIMALES = {
+  cerdo:{ n:"Cerdito", g:"o", col:"#e7a6cf", dibujo(c, L, a){
+    const os = tono(c, .9);
+    return forma(pata(62, 150, 184, 11), c, L) + forma(pata(92, 155, 186, 11), os, L) + forma(pata(130, 155, 186, 11), os, L) + forma(pata(158, 150, 184, 11), c, L)
+      + raya("M172 122 q14 -4 10 -14 q-4 -7 -10 -1 q-3 6 4 7", L, 2.6)
+      + forma("M56 104 L50 56 Q68 62 84 96Z", c, L) + `<path d="M58 92 L55 66 Q66 70 74 88Z" fill="#ffc9e6"/>`
+      + forma("M94 96 L98 50 Q112 58 120 92Z", c, L) + `<path d="M100 86 L101 60 Q109 66 113 84Z" fill="#ffc9e6"/>`
+      + forma(blob(112, 125, 66, 46, .66), c, L)
+      + forma("M58 130 Q58 118 72 118 H84 Q96 118 95 131 Q94 145 77 145 Q59 145 58 130Z", "#c96aa5", L)
+      + raya("M72 126 l-2 8 M82 126 l2 8", "#7a2f60", 3)
+      + raya("M120 160 q18 6 36 0", tono(c, .78), 2);
+  }, cara:[77, 104], opc:{ sep:26, boca:46, sinBoca:false }, bx:126, by:82 },
+
+  llama:{ n:"Llama", g:"a", col:"#f1e4cc", dibujo(c, L){
+    const os = tono(c, .92);
+    return forma(pata(80, 150, 186, 9), os, L) + forma(pata(104, 154, 188, 9), c, L) + forma(pata(138, 154, 188, 9), os, L) + forma(pata(160, 150, 186, 9), c, L)
+      + raya("M178 118 q12 -2 10 10", L, 6)
+      + forma("M58 140 Q54 98 58 70 Q62 54 80 54 Q96 56 94 72 Q90 100 100 136Z", c, L)
+      + forma(blob(122, 130, 56, 34, .7), c, L)
+      + `<path d="M61 118 Q60 98 62 80 L90 80 Q88 100 94 116Z" fill="${c}"/>`
+      + raya("M100 110 q12 -8 24 0 q12 -8 24 0", tono(c, 1.25), 4)
+      + forma("M58 50 Q52 30 58 22 Q66 30 66 50Z", c, L) + forma("M84 50 Q86 30 94 22 Q98 32 92 52Z", c, L)
+      + `<circle cx="58" cy="22" r="4.5" fill="#ff6b8a" stroke="${L}" stroke-width="2"/><circle cx="94" cy="22" r="4.5" fill="#5b8def" stroke="${L}" stroke-width="2"/>`
+      + forma(blob(76, 62, 26, 22, .7), c, L)
+      + forma(blob(74, 76, 15, 10, .7), "#e3cda8", L) + raya("M70 74 h0.1 M78 74 h0.1", "#7a5a3a", 3.5);
+  }, cara:[76, 58], opc:{ sep:20, boca:26, sinBoca:false }, bx:128, by:94 },
+
+  cuy:{ n:"Cuy", g:"o", col:"#c98a55", dibujo(c, L){
+    return forma(pata(70, 158, 184, 10), tono(c, .9), L) + forma(pata(150, 158, 184, 10), tono(c, .9), L)
+      + forma(blob(64, 100, 11, 10), "#e8a07a", L) + forma(blob(98, 95, 11, 10), "#e8a07a", L)
+      + forma(blob(110, 135, 68, 46, .7), c, L)
+      + `<path d="M120 92 Q150 90 166 112 Q170 140 150 160 Q128 150 122 126 Q118 108 120 92Z" fill="#fff4e4"/>`
+      + forma(blob(70, 128, 12, 9), "#fff4e4", L) + `<ellipse cx="66" cy="123" rx="4" ry="3" fill="#ff8fa3"/>`
+      + raya("M50 126 h-12 M50 132 l-11 4", tono(c, .6), 1.6);
+  }, cara:[74, 112], opc:{ sep:24, boca:24, sinBoca:true }, bx:118, by:90 },
+
+  tortuga:{ n:"Tortuga", g:"a", col:"#8fcf74", dibujo(c, L){
+    const piel = c, capa = "#5a9e3c";
+    return forma(pata(78, 150, 182, 11), piel, L) + forma(pata(146, 150, 182, 11), piel, L)
+      + raya("M176 152 q10 2 12 -4", L, 5)
+      + forma("M52 112 Q60 146 80 152 L84 120 Q70 104 56 100Z", piel, L)
+      + forma(blob(48, 106, 22, 20, .66), piel, L)
+      + forma("M58 156 Q54 96 112 90 Q170 92 168 156Z", capa, L)
+      + forma("M58 156 Q112 168 168 156", "#b5d77a", L)
+      + raya("M92 100 l-8 52 M132 100 l8 52 M74 128 q38 -14 78 0", "#b5d77a", 3.5);
+  }, cara:[46, 102], opc:{ sep:16, boca:11, sinBoca:false }, bx:112, by:92 },
+
+  pinguino:{ n:"Pingüino", g:"o", col:"#2f3446", dibujo(c, L){
+    return forma("M84 178 l-16 6 h26z", "#ffa23f", "#b8661a") + forma("M128 178 l-12 6 h26z", "#ffa23f", "#b8661a")
+      + forma(blob(108, 120, 50, 62, .7), c, tono(c, .6))
+      + forma(blob(100, 132, 34, 46, .7), "#fbf7ef", tono(c, .6))
+      + forma("M150 110 Q172 130 160 160 Q148 150 146 128Z", tono(c, 1.15), tono(c, .6))
+      + forma("M72 98 L56 104 L72 110Z", "#ffa23f", "#b8661a");
+  }, cara:[90, 92], opc:{ sep:20, boca:16, sinBoca:true, ojo:"#2b1d14" }, bx:120, by:62 },
+
+  pollito:{ n:"Pollito", g:"o", col:"#ffd23f", dibujo(c, L){
+    return raya("M90 168 v16 M80 186 h20 M124 168 v16 M114 186 h20", "#e98a27", 5)
+      + forma(blob(108, 126, 56, 50, .62), c, L)
+      + forma("M124 120 Q150 112 158 132 Q146 150 124 140Z", tono(c, .9), L)
+      + raya("M98 74 q2 -12 8 -2 q4 -8 8 2", L, 3)
+      + forma("M64 116 L48 122 L64 128Z", "#ff8a3d", "#b8661a");
+  }, cara:[80, 108], opc:{ sep:20, boca:16, sinBoca:true }, bx:118, by:80 },
+
+  burro:{ n:"Burro", g:"o", col:"#aaa4a2", dibujo(c, L){
+    const os = tono(c, .9);
+    return forma(pata(66, 150, 186, 10), os, L) + forma(pata(94, 154, 188, 10), c, L) + forma(pata(132, 154, 188, 10), os, L) + forma(pata(158, 150, 186, 10), c, L)
+      + raya("M174 118 q14 6 10 26", L, 4) + `<circle cx="184" cy="146" r="5" fill="#5c5552"/>`
+      + forma("M64 104 Q50 54 58 40 Q72 50 80 98Z", c, L) + `<path d="M65 92 Q57 62 61 52 Q69 60 74 92Z" fill="#ffb3c4"/>`
+      + forma("M92 98 Q94 52 106 42 Q114 56 106 98Z", c, L) + `<path d="M96 90 Q98 60 105 52 Q109 62 102 90Z" fill="#ffb3c4"/>`
+      + forma(blob(114, 126, 62, 40, .68), c, L)
+      + raya("M104 90 q16 -8 34 -2", "#5c5552", 6)
+      + forma(blob(80, 136, 22, 15, .7), "#e4ddd6", L) + raya("M74 134 h0.1 M86 134 h0.1", "#5c5552", 4);
+  }, cara:[80, 112], opc:{ sep:26, boca:38, sinBoca:true }, bx:124, by:86 },
+
+  caballito:{ n:"Caballito", g:"o", col:"#b5713f", dibujo(c, L){
+    const os = tono(c, .9), crin = "#4b2c1b";
+    return forma(pata(66, 150, 186, 10), os, L) + forma(pata(94, 154, 188, 10), c, L) + forma(pata(132, 154, 188, 10), os, L) + forma(pata(158, 150, 186, 10), c, L)
+      + raya("M174 116 q22 4 14 40", crin, 7)
+      + forma("M64 104 L58 64 L84 96Z", c, L) + forma("M92 96 L100 60 L112 94Z", c, L)
+      + forma(blob(114, 126, 62, 40, .68), c, L)
+      + raya("M74 92 q20 -10 36 -4 q14 4 30 2", crin, 8)
+      + forma(blob(80, 136, 22, 15, .7), "#d89a66", L) + raya("M74 134 h0.1 M86 134 h0.1", crin, 4);
+  }, cara:[80, 112], opc:{ sep:26, boca:38, sinBoca:true }, bx:124, by:86 },
+
+  oso:{ n:"Oso andino", g:"o", col:"#3a3333", dibujo(c, L){
+    const crema = "#f0d9a8";
+    return forma(pata(70, 150, 186, 13), tono(c, .9), L) + forma(pata(150, 150, 186, 13), tono(c, .9), L)
+      + forma(blob(64, 92, 13, 12), c, L) + forma(blob(104, 84, 13, 12), c, L)
+      + forma(blob(112, 128, 66, 50, .66), c, L)
+      + `<path d="M58 104 q8 -10 16 -2 q-6 6 -16 2z M84 102 q8 -8 16 2 q-10 4 -16 -2z" fill="${crema}"/>`
+      + forma(blob(80, 130, 18, 13, .7), crema, L) + `<ellipse cx="80" cy="125" rx="5" ry="3.5" fill="#2b1d14"/>`;
+  }, cara:[80, 112], opc:{ sep:24, boca:26, sinBoca:true }, bx:122, by:80 },
+
+  perro:{ n:"Perrito", g:"o", col:"#e0b07a", dibujo(c, L){
+    const os = tono(c, .9), oreja = "#8a5a3b";
+    return forma(pata(66, 150, 186, 10), os, L) + forma(pata(94, 154, 188, 10), c, L) + forma(pata(132, 154, 188, 10), os, L) + forma(pata(158, 150, 186, 10), c, L)
+      + raya("M174 116 q20 -6 18 -26", oreja, 7)
+      + forma(blob(114, 128, 64, 42, .68), c, L)
+      + forma("M50 96 Q34 104 42 136 Q54 136 58 116Z", oreja, L) + forma("M98 92 Q114 98 108 130 Q96 130 92 112Z", oreja, L)
+      + forma(blob(76, 132, 18, 12, .7), "#f7dcb5", L) + `<ellipse cx="76" cy="126" rx="5" ry="3.5" fill="#2b1d14"/>`;
+  }, cara:[76, 110], opc:{ sep:24, boca:30, sinBoca:false }, bx:126, by:86 },
+
+  gato:{ n:"Gatito", g:"o", col:"#f2a65a", dibujo(c, L){
+    const os = tono(c, .9), rayas = "#c46a1c";
+    return forma(pata(66, 150, 186, 10), os, L) + forma(pata(94, 154, 188, 10), c, L) + forma(pata(132, 154, 188, 10), os, L) + forma(pata(158, 150, 186, 10), c, L)
+      + raya("M174 120 q26 -14 14 -48 q-4 -8 -10 -2", c, 9) + raya("M174 120 q26 -14 14 -48 q-4 -8 -10 -2", L, 1.5)
+      + forma("M56 108 L52 62 L84 98Z", c, L) + forma("M92 98 L100 58 L116 96Z", c, L)
+      + forma(blob(114, 128, 64, 42, .68), c, L)
+      + raya("M120 92 l4 12 M136 94 l2 12 M152 98 l0 12", rayas, 3)
+      + `<path d="M76 124 h8 l-4 4z" fill="#ff8fa3"/>` + raya("M60 126 h-16 M60 132 l-14 4 M98 126 h16 M98 132 l14 4", L, 1.4);
+  }, cara:[80, 112], opc:{ sep:24, boca:20, sinBoca:false }, bx:126, by:86 },
+
+  conejo:{ n:"Conejo", g:"o", col:"#fbf7f2", dibujo(c, L){
+    return forma(blob(168, 140, 14, 13), "#fff", L)
+      + forma(pata(70, 156, 186, 12), tono(c, .94), L) + forma(pata(146, 156, 186, 12), tono(c, .94), L)
+      + forma("M64 104 Q50 40 64 30 Q80 40 80 102Z", c, L) + `<path d="M66 96 Q58 50 65 42 Q73 50 73 96Z" fill="#ffc4d2"/>`
+      + forma("M90 100 Q92 38 108 32 Q120 44 106 100Z", c, L) + `<path d="M94 94 Q97 50 106 44 Q112 54 101 94Z" fill="#ffc4d2"/>`
+      + forma(blob(110, 132, 64, 46, .68), c, L)
+      + `<ellipse cx="80" cy="128" rx="4" ry="3" fill="#ff8fa3"/>`;
+  }, cara:[80, 116], opc:{ sep:24, boca:20, sinBoca:false }, bx:124, by:86 },
+
+  condor:{ n:"Cóndor", g:"o", col:"#2f2f33", dibujo(c, L){
+    return raya("M94 166 v18 M84 186 h18 M126 166 v18 M116 186 h18", "#e5a52f", 5)
+      + forma("M150 112 Q194 122 186 160 Q160 150 140 140Z", tono(c, 1.2), tono(c, .6))
+      + forma(blob(112, 128, 56, 46, .66), c, tono(c, .6))
+      + forma("M64 104 Q112 122 158 104 Q156 118 112 126 Q70 120 64 104Z", "#fbf7ef", tono(c, .6))
+      + forma(blob(82, 96, 25, 23, .66), "#e89a8a", "#a85a4a")
+      + forma("M58 98 Q46 102 52 112 Q60 108 62 102Z", "#f2c35a", "#a8791a");
+  }, cara:[85, 92], opc:{ sep:18, boca:14, sinBoca:true }, bx:120, by:78 },
+};
+
+const MALETAS2 = [["#7a5230", "#d9925a"], ["#c9a03f", "#ecc067"], ["#2fb565", "#5fd68a"], ["#a0522d", "#e08a5a"], ["#4f7fd8", "#8fb3ff"], ["#b85a8c", "#eda0c8"]];
+function maletasSVG(bx, by, bultos){
+  if(bultos <= 0) return "";
+  let s = raya(`M${bx + 4} ${by + 2} Q${bx + 14} ${by + 34} ${bx + 6} ${by + 70}`, "#6b4528", 2.2);
+  for(let i = 0; i < Math.min(3, bultos); i++){
+    const y = by - 4 - i * 15, w = 32 - i * 1.5, [o, c] = MALETAS2[i % MALETAS2.length];
+    s += `<path d="M${bx - w} ${y + 5} C${bx - w} ${y - 9} ${bx - w * .4} ${y - 13} ${bx} ${y - 13} C${bx + w * .6} ${y - 13} ${bx + w} ${y - 6} ${bx + w} ${y + 3} C${bx + w * .5} ${y + 10} ${bx - w * .5} ${y + 10} ${bx - w} ${y + 5}Z" fill="${o}" stroke="${tono(o, .6)}" stroke-width="2"/>`
+       + `<path d="M${bx - w * .55} ${y - 4} C${bx - w * .35} ${y - 12} ${bx + w * .5} ${y - 12} ${bx + w * .72} ${y - 3} C${bx + w * .2} ${y - 7} ${bx - w * .3} ${y - 7} ${bx - w * .55} ${y - 4}Z" fill="${c}"/>`;
+  }
+  return s;
+}
+function cuerpoSVG(tipo, animo, bultos){
+  const a = ANIMALES[tipo] || ANIMALES.pollito, c = a.col, L = tono(c, .62);
+  const [fx, fy] = a.cara, n = Math.min(3, Math.max(0, bultos | 0));
+  // la cara sufre con el peso: 2 maletas = preocupado, 3 maletas = sufriendo
+  if(n >= 3 && animo !== "agotado" && animo !== "dormido") animo = "triste";
+  else if(n === 2 && animo === "feliz") animo = "preocupado";
+  const sudor = n >= 3 ? `<path d="M${fx - 30} ${fy - 14} q-4 7 0 10 q4 -3 0 -10z M${fx - 38} ${fy - 2} q-3 5 0 7 q3 -2 0 -7z" fill="#9fd8f0" stroke="#5aa9c9" stroke-width="1"/>` : "";
+  return `<g>${a.dibujo(c, L, animo)}${carita(fx, fy, animo, a.opc)}${maletasSVG(a.bx, a.by, n)}${sudor}</g>`;
+}
+
+const bultosDe = id => BUR().filter(b => b.resp === id && b.estado === "pendiente").length;   // 1 tarea = 1 maleta (máximo 3)
+
+
+/* =========================================================
+   1. DATOS Y REGLAS
+   ========================================================= */
+const DIA = 86400000;
+const PALETA = ["#e8734a","#7b6fd6","#d4537e","#1d9e75","#3a8fd6","#c9a227","#8a5a3b","#e05a9a","#4a9e5c","#6a6a8a"];
+const PARENTESCOS = ["Mamá","Papá","Hija","Hijo","Abuela","Abuelo","Tía","Tío","Hermana","Hermano","Prima","Primo","Nieta","Nieto","Bebé","Otro"];
+const NIVELES = { bajo:{ n:"Bajo", pts:5, color:"#d6f5c9" }, medio:{ n:"Medio", pts:10, color:"#fff0b3" }, alto:{ n:"Alto", pts:20, color:"#ffd0c2" } };
+const PREMIOS_ADULTOS = [   // predeterminados: los adultos eligen, no inventan
+  { id:"descanso", nombre:"Descanso protegido", detalle:"Un bloque libre cada semana. Viene incluido.", costo:0, ico:"cama" },
+  { id:"siesta",   nombre:"Siesta sin interrupciones", detalle:"Una hora en la que nadie te llama.", costo:10, ico:"cama" },
+  { id:"menu",     nombre:"Elegir el menú del domingo", detalle:"", costo:10, ico:"lista" },
+  { id:"desayuno", nombre:"Desayuno preparado por la familia", detalle:"Los demás cocinan para ti.", costo:15, ico:"taza" },
+  { id:"pelicula", nombre:"Elegir la película o el programa", detalle:"Esa noche manda tu control remoto.", costo:15, ico:"estrella" },
+  { id:"salida",   nombre:"Salida con amigas o amigos", detalle:"La familia cubre la casa esa tarde.", costo:25, ico:"corazon" },
+  { id:"capacita", nombre:"Tiempo para capacitarme", detalle:"Para un taller o aprender algo.", costo:30, ico:"libro" },
+  { id:"diaLibre", nombre:"Día libre completo", detalle:"Tus burbujas se reparten con la ruleta.", costo:50, ico:"sol" },
+];
+/* Actividades FLASH: cada día salen 3 de esta lista, con hora de cierre y puntos extra */
+const FLASH = [
+  { id:"fx_desayuno", nombre:"Desayuno sorpresa para mamá", minutos:30, nivel:"medio", edadMin:10, ico:"taza",    bonus:15 },
+  { id:"fx_platos",   nombre:"Platos antes del almuerzo",   minutos:20, nivel:"bajo",  edadMin:6,  ico:"platos",  bonus:10 },
+  { id:"fx_agua",     nombre:"Traer agua para todo el día", minutos:40, nivel:"medio", edadMin:10, ico:"agua",    bonus:15 },
+  { id:"fx_patio",    nombre:"Barrer el patio en 20 min",   minutos:20, nivel:"bajo",  edadMin:6,  ico:"escoba",  bonus:10 },
+  { id:"fx_cuyes",    nombre:"Hierba para los cuyes",       minutos:20, nivel:"bajo",  edadMin:5,  ico:"hierba",  bonus:8 },
+  { id:"fx_ropa",     nombre:"Doblar y guardar la ropa",    minutos:30, nivel:"medio", edadMin:8,  ico:"ropa",    bonus:12 },
+  { id:"fx_lena",     nombre:"Leña para la noche",          minutos:40, nivel:"medio", edadMin:14, ico:"lena",    bonus:15 },
+  { id:"fx_cena",     nombre:"Cocinar la cena (mamá descansa)", minutos:60, nivel:"alto", edadMin:12, ico:"cocinar", bonus:25 },
+  { id:"fx_cuento",   nombre:"Cuento a los hermanos",       minutos:20, nivel:"bajo",  edadMin:8,  ico:"libro",   bonus:8 },
+  { id:"fx_cama",     nombre:"Tender todas las camas",      minutos:15, nivel:"bajo",  edadMin:6,  ico:"cama",    bonus:8 },
+  { id:"fx_abuela",   nombre:"Acompañar a la abuela",       minutos:45, nivel:"medio", edadMin:10, ico:"abuela",  bonus:15 },
+];
+const HORAS_FLASH = [11, 15, 20];   // cada flash del día cierra a una de estas horas
+/* Paseos de mamá: lugares que ella quiere conocer (los edita ella) */
+const PASEOS_BASE = () => [
+  { id:"ps1", nombre:"Comer fuera en el pueblo", costo:60,  ico:"taza",   upd:1 },
+  { id:"ps2", nombre:"Conocer la cascada",       costo:90,  ico:"agua",   upd:1 },
+  { id:"ps3", nombre:"Visitar a la familia",     costo:120, ico:"corazon",upd:1 },
+  { id:"ps4", nombre:"Ir a la laguna",           costo:150, ico:"sol",    upd:1 },
+  { id:"ps5", nombre:"Un día en la ciudad",      costo:250, ico:"estrella",upd:1 },
+];
+const UMBRAL = 15;         // minutos de diferencia para considerar las mochilas "parecidas"
+const DIAS_ABANDONO = 3;    // días sin tareas para que el animalito se vaya de mochilero
+const META_MAMA = 40;       // % máximo de minutos de cuidado que hace mamá (meta del piloto)
+
+const idDe = x => x ? x.id : null;
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const now = () => Date.now();
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const fmt = min => { const h = Math.floor(min / 60), m = min % 60; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; };
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+/* Estado del CELULAR (no se comparte): quién lo usa, reloj de demo, avisos */
+let L = { yo:null, respSel:null, pantalla:"casa", desfase:0, notif:false, hora:19, vistos:{}, ultRecordatorio:"" };
+const ahora = () => Date.now() + (L.desfase || 0) * DIA;
+const diaClave = ts => { const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const mediodia = ts => { const d = new Date(ts); d.setHours(12, 0, 0, 0); return d.getTime(); };
+function proximoLunes(ts){ const d = new Date(ts); d.setHours(0, 0, 0, 0); const add = ((8 - d.getDay()) % 7) || 7; d.setDate(d.getDate() + add); return d.getTime(); }
+
+const TAREAS_BASE = () => [   // x, y = posición del botón sobre la casa ilustrada (%)
+  { id:"cocinar", nombre:"Cocinar", minutos:90,  nivel:"alto",  edadMin:12, ico:"cocinar", x:22, y:50 },
+  { id:"platos",  nombre:"Platos",  minutos:30,  nivel:"bajo",  edadMin:6,  ico:"platos",  x:50, y:50 },
+  { id:"bebe",    nombre:"Cuidar al bebé", minutos:120, nivel:"alto", edadMin:14, ico:"bebe", x:30, y:83 },
+  { id:"ropa",    nombre:"Ropa",    minutos:120, nivel:"medio", edadMin:10, ico:"ropa",    x:73, y:40 },
+  { id:"lena",    nombre:"Leña",    minutos:60,  nivel:"medio", edadMin:14, ico:"lena",    x:89, y:48 },
+  { id:"agua",    nombre:"Agua",    minutos:45,  nivel:"medio", edadMin:10, ico:"agua",    x:80, y:82 },
+  { id:"barrer",  nombre:"Barrer",  minutos:20,  nivel:"bajo",  edadMin:6,  ico:"escoba" },
+  { id:"cuyes",   nombre:"Dar de comer a los cuyes", minutos:15, nivel:"bajo", edadMin:5, ico:"hierba" },
+].map(t => Object.assign({}, t, { upd:1 }));
+const PREMIOS_NINOS_BASE = () => [
+  { id:"pn1", nombre:"Elegir el juego del fin de semana", costo:10, ico:"pelota", upd:1 },
+  { id:"pn2", nombre:"Cuento antes de dormir", costo:8, ico:"libro", upd:1 },
+  { id:"pn3", nombre:"Salir al río con papá", costo:20, ico:"agua", upd:1 },
+];
+
+function estadoVacio(){
+  return { app:"cargamosJuntos", v:2, familia:{ nombre:"Mi familia", upd:1 }, miembros:[], tareas:TAREAS_BASE(), burbujas:[],
+    canjes:[], bonos:[], historial:[], premiosNinos:PREMIOS_NINOS_BASE(),
+    sueno:{ texto:"Paseo familiar a la laguna", meta:300, upd:1 }, paseos:PASEOS_BASE(), canjesPaseo:[], semana:{ n:1, fin:proximoLunes(ahora()), upd:1 }, ultimaRuleta:null };
+}
+/* Familia de ejemplo: la mochila de Rosa está llena; el pollito de Mateo ya está empacando */
+function estadoDemo(){
+  const E0 = estadoVacio(), base = ahora(), hora = 3600000;
+  E0.familia = { nombre:"Familia Quispe", upd:1 };
+  const m = (id, nombre, parentesco, edad, animal, color, pin = "") => ({ id, nombre, parentesco, edad, animal, color, pin, creado:base - 20 * DIA, upd:1 });
+  E0.miembros = [ m("rosa","Rosa","Mamá",38,"llama",PALETA[0]), m("luis","Luis","Papá",40,"burro",PALETA[1]),
+                  m("ana","Ana","Hija",12,"cuy",PALETA[2]), m("mateo","Mateo","Hijo",8,"pollito",PALETA[3]) ];
+  let n = 0;
+  const b = (tareaId, resp, estado = "pendiente", diasAtras = 0, quien = null, cobrada = false, origen = null) => ({
+    id:"d" + (n++), tareaId, resp, estado, origen, likes:quien ? [quien] : [], verificadaPor:quien, cobrada,
+    creada:base - diasAtras * DIA - 2 * hora, hechaEn:estado === "pendiente" ? null : base - diasAtras * DIA - hora, upd:1 });
+  E0.burbujas = [
+    // maletas en la espalda de la llama de mamá
+    b("cocinar","rosa"), b("cocinar","rosa"), b("bebe","rosa"), b("ropa","rosa"), b("ropa","rosa"), b("agua","rosa"),
+    // maletas que la familia ya se llevó (siguen en camino hasta que mamá dé 👍)
+    b("platos","ana","pendiente",0,null,false,"rosa"), b("lena","luis","hecha",0,null,false,"rosa"),
+    // tareas propias
+    b("barrer","mateo"), b("platos","ana"),
+    // esta semana: confirmadas por mamá
+    b("agua","ana","verificada",1,"rosa",false,"rosa"), b("cocinar","luis","verificada",2,"rosa",false,"rosa"),
+    b("lena","luis","verificada",1,"rosa"), b("cuyes","mateo","verificada",2,"rosa"),
+    // semana pasada (ya cobradas)
+    b("ropa","luis","verificada",9,"rosa",true,"rosa"), b("platos","ana","verificada",8,"rosa",true),
+    b("lena","luis","verificada",9,"rosa",true), b("barrer","mateo","verificada",10,"rosa",true),
+  ];
+  E0.semana = { n:2, fin:proximoLunes(base), upd:1 };
+  E0.historial = [{ id:"h1", n:1, fin:E0.semana.fin - 7 * DIA, ranking:[{ id:"luis", pts:25 }, { id:"ana", pts:5 }, { id:"mateo", pts:5 }], upd:1 }];
+  E0.canjesPaseo = [];
+  return E0;
+}
+
+let E = null;
+const CLAVE = "cargamosJuntos_v2", CLAVE_L = "cargamosJuntos_celular";
+function guardar(){ try{ localStorage.setItem(CLAVE, JSON.stringify(E)); localStorage.setItem(CLAVE_L, JSON.stringify(L)); }catch(e){} }
+function cargar(){
+  try{ const l = localStorage.getItem(CLAVE_L); if(l) L = Object.assign(L, JSON.parse(l)); }catch(e){}
+  try{ const s = localStorage.getItem(CLAVE); if(s){ const x = JSON.parse(s); if(x && x.v === 2) E = Object.assign(estadoVacio(), x); } }catch(e){}
+  if(!E) E = estadoDemo();
+  // Corrige familias antiguas que ya tenían mascotas repetidas.
+  const usadas = new Set();
+  MIEM().forEach(m => {
+    if(usadas.has(m.animal) || !ANI[m.animal]) {
+      const libre = Object.keys(ANI).find(k => !usadas.has(k));
+      if(libre) { m.animal = libre; m.upd = now(); }
+    }
+    if(m.animal) usadas.add(m.animal);
+  });
+  guardar();
+}
+
+/* Consultas */
+const vivos = arr => (arr || []).filter(x => !x.borrado);
+const MIEM = () => vivos(E.miembros);
+/* Mamá es la jueza: no juega por puntos, confirma tareas y su animalito carga las maletas de la casa */
+const esJueza = m => !!m && m.parentesco === "Mamá";
+const jueza = () => MIEM().find(esJueza) || null;
+const USR = () => MIEM().filter(m => m.edad >= 3);          // quienes usan el celular (incluye a mamá)
+const ACT = () => USR().filter(m => !esJueza(m));           // quienes juegan (los bebés no hacen tareas)
+/* Maletas de mamá: tareas que eran suyas y todavía no tienen el 👍 */
+const cargaMama = () => { const j = jueza(); return j ? BUR().filter(b => b.estado !== "verificada" && (b.resp === j.id || b.origen === j.id)) : []; };
+const puedeConfirmar = b => { const j = jueza(); return j ? L.yo === j.id && b.resp !== j.id : b.resp !== L.yo; };
+const nivelDe = id => 1 + Math.floor(ganados(id) / 40);
+const TAR = () => vivos(E.tareas);
+const BUR = () => vivos(E.burbujas);
+const M = id => E.miembros.find(m => m.id === id) || { id, nombre:"?", parentesco:"", edad:0, animal:"pollito", color:"#999", creado:0 };
+const T = id => E.tareas.find(t => t.id === id) || FLASH.find(t => t.id === id) || { id, nombre:"Tarea", minutos:0, nivel:"bajo", edadMin:3, ico:"estrella" };
+const colorT = t => (NIVELES[t.nivel]||{}).color || "#eee";
+const esAdulto = m => m.edad >= 18;
+const yo = () => M(L.yo);
+const mama = () => MIEM().find(m => m.parentesco === "Mamá") || MIEM().find(esAdulto) || MIEM()[0];
+const nomAni = m => (ANI[m.animal] || ANI.pollito).n.toLowerCase();
+const gAni = m => (ANI[m.animal] || ANI.pollito).g;
+
+const carga = id => BUR().filter(b => b.resp === id && b.estado === "pendiente").reduce((s, b) => s + T(b.tareaId).minutos, 0);
+const hecho = id => BUR().filter(b => b.resp === id && b.estado !== "pendiente" && !b.cobrada).reduce((s, b) => s + T(b.tareaId).minutos, 0);
+const masLiviana = () => ACT().slice().sort((a, b) => carga(a.id) - carga(b.id))[0];
+
+/* Puntos: nivel + 5 si la tarea salió de otra mochila + 1 por cada 👍 extra */
+const flashVale = b => !!(b.flash && b.hechaEn && b.hechaEn <= b.flash.fin);
+const ptsBase = b => ((NIVELES[T(b.tareaId).nivel]||{}).pts || 5) + (b.origen && b.origen !== b.resp ? 5 : 0)
+  + (b.flash && (!b.hechaEn || flashVale(b)) ? b.flash.bonus : 0);
+const ptsB = b => ptsBase(b) + Math.max(0, (b.likes || []).length - 1);
+const porCobrar = id => BUR().filter(b => b.resp === id && b.estado === "verificada" && !b.cobrada).reduce((s, b) => s + ptsB(b), 0);
+const ganados = id => BUR().filter(b => b.resp === id && b.cobrada).reduce((s, b) => s + ptsB(b), 0) + vivos(E.bonos).filter(x => x.quien === id).reduce((s, x) => s + x.pts, 0);
+const gastados = id => vivos(E.canjes).filter(c => c.quien === id).reduce((s, c) => s + c.costo, 0);
+const saldo = id => ganados(id) - gastados(id);
+const totalFamilia = () => ACT().reduce((s, m) => s + ganados(m.id), 0);
+const alcancia = () => totalFamilia() - vivos(E.canjesPaseo).reduce((s, c) => s + c.costo, 0);
+
+/* Rachas y ánimo del animalito */
+function racha(id){
+  const dias = new Set(BUR().filter(b => b.resp === id && b.hechaEn).map(b => diaClave(b.hechaEn)));
+  let d = mediodia(ahora()); if(!dias.has(diaClave(d))) d -= DIA;
+  let n = 0; while(dias.has(diaClave(d))){ n++; d -= DIA; }
+  return n;
+}
+const hoyHizo = id => BUR().some(b => b.resp === id && b.hechaEn && diaClave(b.hechaEn) === diaClave(ahora()));
+function diasSin(m){
+  const ult = Math.max(m.creado || 0, ...BUR().filter(b => b.resp === m.id && b.hechaEn).map(b => b.hechaEn));
+  return Math.round((mediodia(ahora()) - mediodia(ult)) / DIA);
+}
+function animo(m){
+  if(esJueza(m)){   // el animalito de mamá se alivia a medida que se van sus maletas
+    const n = cargaMama().length;
+    return n >= 7 ? "agotado" : n >= 4 ? "triste" : n >= 2 ? "preocupado" : "feliz";
+  }
+  if(m.edad < 3) return "feliz";
+  const d = diasSin(m);
+  const pendientes = BUR().filter(b => b.resp === m.id && b.estado === "pendiente");
+  const horasPendiente = pendientes.length
+    ? Math.max(...pendientes.map(b => Math.max(0, ahora() - (b.creada || ahora())))) / 3600000
+    : 0;
+  // El ánimo empeora si pasan días sin completar tareas o si la mochila acumula tareas antiguas.
+  if(d >= DIAS_ABANDONO || horasPendiente >= 72) return "ido";
+  if(d >= 2 || horasPendiente >= 48 || (pendientes.length >= 5 && horasPendiente >= 24)) return "triste";
+  if(d >= 1 || horasPendiente >= 24 || pendientes.length >= 3) return "preocupado";
+  return "feliz";
+}
+const avatar = (m, cls = "ani") => animo(m) === "ido" ? fueSVG(cls) : animalSVG(m.animal, animo(m), cls);
+const textoAnimo = m => { const a = animo(m); return a === "ido" ? "Se fue de mochiler" + gAni(m) : ANIMOS[a]; };
+
+/* =========================================================
+   2. AVISOS (estilo Duolingo), HOJA MODAL Y ESCENAS
+   ========================================================= */
+function aviso(txt, alerta = false, ms = 2600, cabeza = ""){
+  const t = document.getElementById("toast");
+  t.innerHTML = cabeza + `<div class="tt">${esc(txt)}</div>`;
+  t.className = "toast ver" + (alerta ? " alerta" : "");
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => t.className = "toast", ms);
+}
+document.getElementById("toast").onclick = () => document.getElementById("toast").className = "toast";
+const avisoMascota = (m, txt, alerta = false) => aviso(txt, alerta, 5000, avatar(m));
+
+function notificarSistema(titulo, cuerpo){
+  if(navigator.vibrate) try{ navigator.vibrate([90, 50, 90]); }catch(e){}
+  if(!L.notif || !("Notification" in window) || Notification.permission !== "granted") return;
+  try{
+    if(navigator.serviceWorker && navigator.serviceWorker.controller)
+      navigator.serviceWorker.ready.then(r => r.showNotification(titulo, { body:cuerpo }));
+    else new Notification(titulo, { body:cuerpo });
+  }catch(e){ /* Android sin service worker: queda el aviso dentro de la app */ }
+}
+
+/* Mensaje del animalito para la persona que tiene el celular */
+function mensajeMascota(m){
+  const a = animo(m), nom = nomAni(m), g = gAni(m), r = racha(m.id);
+  if(esJueza(m)){
+    const n = cargaMama().length, pv = BUR().filter(b => b.estado === "hecha" && b.resp !== m.id).length;
+    if(pv) return [`${m.nombre}, ${pv} tarea${pv > 1 ? "s esperan" : " espera"} tu 👍. Cada 👍 es una maleta menos para tu ${nom}.`, false];
+    if(n >= 4) return [`Tu ${nom} lleva ${n} maletas. Que la familia gire la ruleta o tome tareas flash.`, true];
+    return [n ? `Tu ${nom} va más liviana: solo ${n} maleta${n > 1 ? "s" : ""}.` : `¡Tu ${nom} no carga nada hoy! Disfruta tu descanso.`, false];
+  }
+  const libres = flashDelDia().filter(f => f.estado === "libre" && m.edad >= f.edadMin).length;
+  if(a === "feliz" && libres && Math.random() < .5) return [`⚡ Hay ${libres} actividad${libres > 1 ? "es" : ""} flash con puntos extra. ¡Corre antes de que se acaben!`, false];
+  const pendV = jueza() ? 0 : BUR().filter(b => b.estado === "hecha" && b.resp !== m.id).length;
+  if(a === "ido") return [`${m.nombre}, tu ${nom} se fue de mochiler${g}. Dice que no lo extrañes... Revienta una burbuja y vuelve.`, true];
+  if(a === "triste") return [pick([`Tu ${nom} ya está empacando la mochila. Si hoy no haces una tarea, mañana se va.`,
+                                   `Tu ${nom} está mirando el mapa de la sierra. 2 días sin tareas, ${m.nombre}.`]), true];
+  if(a === "preocupado") return [pick([`Tu ${nom} te esperó toda la noche en la puerta. ¿Una burbujita hoy?`,
+                                        `Hola ${m.nombre}. Tu ${nom} pregunta por ti. Una tarea y se le pasa.`]), false];
+  if(pendV) return [`${pendV} tarea${pendV > 1 ? "s" : ""} de tu familia espera${pendV > 1 ? "n" : ""} tu 👍 en Validar.`, false];
+  if(r >= 2 && hoyHizo(m.id)) return [`¡${r} días seguidos, ${m.nombre}! Tu ${nom} está bailando.`, false];
+  if(r >= 1 && !hoyHizo(m.id)) return [`¡No pierdas tu racha de ${r} día${r > 1 ? "s" : ""}! Tu ${nom} cuenta contigo hoy.`, false];
+  return [`Hola ${m.nombre}. Tu ${nom} quiere ver una burbuja reventada hoy.`, false];
+}
+function saludo(){ const m = yo(); if(!m || !USR().length || !MIEM().some(x => x.id === m.id)) return; const [t, al] = mensajeMascota(m); avisoMascota(m, t, al); }
+
+/* Efectos de juego: confeti y la maleta que se va volando */
+function confeti(n = 45){
+  const cols = ["#ffcf5a","#e8734a","#5fd35f","#5b8def","#ff6b8a","#8f7cf0"];
+  for(let i = 0; i < n; i++){
+    const c = document.createElement("div");
+    c.className = "confeti";
+    c.style.left = Math.random() * 100 + "vw"; c.style.background = pick(cols);
+    c.style.animationDelay = Math.random() * .4 + "s"; c.style.borderRadius = Math.random() < .5 ? "50%" : "2px";
+    document.body.appendChild(c); setTimeout(() => c.remove(), 2600);
+  }
+}
+function maletaSeVa(){
+  const ref = document.querySelector("#mamaPet") || document.getElementById("bicho");
+  const r = ref && ref.offsetParent ? ref.getBoundingClientRect() : { left:innerWidth / 2 - 30, top:innerHeight / 2, width:60, height:60 };
+  const v = document.createElement("div");
+  v.className = "vuela"; v.style.width = "56px"; v.innerHTML = `<svg viewBox="0 0 48 48" style="width:56px;height:56px">${ICO.mochila}</svg>`;
+  v.style.left = r.left + r.width / 2 - 28 + "px"; v.style.top = r.top + r.height * .2 + "px";
+  document.body.appendChild(v);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    v.style.left = innerWidth + 40 + "px"; v.style.top = -80 + "px"; v.style.transform = "rotate(540deg) scale(.6)"; v.style.opacity = "0";
+  }));
+  setTimeout(() => v.remove(), 900);
+}
+
+/* =========================================================
+   FLASH DEL DÍA: 3 actividades con cuenta regresiva y puntos extra
+   ========================================================= */
+function flashDelDia(){
+  const hoy = diaClave(ahora());
+  let semilla = [...hoy].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 100003, 7);
+  const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+  const lista = FLASH.slice(), elegidas = [];
+  while(elegidas.length < 3 && lista.length) elegidas.push(lista.splice(Math.floor(rnd() * lista.length), 1)[0]);
+  const d = new Date(ahora());
+  return elegidas.map((f, i) => {
+    const fin = new Date(d); fin.setHours(HORAS_FLASH[i], 0, 0, 0);
+    const key = hoy + "_" + f.id, b = BUR().find(x => x.flash && x.flash.key === key);
+    const estado = b ? (b.estado === "pendiente" ? "tomada" : "hecha") : ahora() > fin.getTime() ? "fin" : "libre";
+    return Object.assign({}, f, { key, fin:fin.getTime(), b, estado });
+  });
+}
+const reloj = ms => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return [h, m, x].map(v => String(v).padStart(2, "0")).join(":"); };
+function pintarFlash(){
+  const caja = document.getElementById("flashCaja"); if(!caja) return;
+  const fs = flashDelDia(), m = yo(), juego = m && ACT().some(x => x.id === m.id);
+  const proximo = fs.filter(f => f.estado === "libre").sort((a, b) => a.fin - b.fin)[0];
+  caja.innerHTML = `<div class="flash-caja"><div class="flash-cab"><span class="rayo">⚡</span><b>FLASH DEL DÍA</b><small>${proximo ? `La próxima se acaba en<br><span class="reloj" data-fin="${proximo.fin}">${reloj(proximo.fin - ahora())}</span>` : "Vuelven mañana"}</small></div>` +
+    fs.map(f => {
+      const normal = (NIVELES[f.nivel] || {}).pts || 5;
+      const hora = new Date(f.fin).getHours() + ":00";
+      let der = "";
+      if(f.estado === "libre"){
+        const ok = juego && m.edad >= f.edadMin;
+        der = `<button class="btn" data-fx="${f.key}" ${ok ? "" : "disabled"}>${!m ? "Elige perfil" : esJueza(m) ? "Para la familia" : ok ? "¡La tomo!" : `Desde ${f.edadMin} años`}</button>`;
+      } else if(f.estado === "tomada" || f.estado === "hecha"){
+        const q = M(f.b.resp);
+        der = `<div class="quien">${avatar(q)}<span>${f.estado === "hecha" ? "¡Hecha!" : esc(q.nombre)}</span></div>`;
+      } else der = `<span style="font-size:12px;font-weight:bold">Se acabó</span>`;
+      return `<div class="fx ${f.estado === "tomada" || f.estado === "hecha" ? "tomada" : f.estado === "fin" ? "fin" : ""}">
+        <div class="ic">${svg(f.ico)}</div>
+        <div class="txt"><b>${esc(f.nombre)}</b>
+          <span class="precio"><s>${normal} pts</s> <span class="boost">${normal + f.bonus} pts</span></span>
+          ${f.estado === "libre" ? `<span class="cupo">¡1 solo cupo!</span><br><span style="font-size:12px">Hasta las ${hora} · quedan <span class="reloj" data-fin="${f.fin}">${reloj(f.fin - ahora())}</span></span>` : f.estado === "tomada" ? `<br><span style="font-size:12px">Hazla antes de las ${hora} para ganar el extra</span>` : ""}
+        </div>${der}</div>`;
+    }).join("") + `</div>`;
+  caja.querySelectorAll("[data-fx]:not([disabled])").forEach(btn => btn.onclick = () => tomarFlash(fs.find(f => f.key === btn.dataset.fx), btn));
+}
+function tomarFlash(f, desde){
+  const p = yo();
+  if(!f || f.estado !== "libre" || !p || esJueza(p)) return;
+  const b = { id:uid("b"), tareaId:f.id, resp:p.id, estado:"pendiente", origen:null, likes:[], verificadaPor:null, cobrada:false,
+              creada:ahora(), hechaEn:null, flash:{ key:f.key, bonus:f.bonus, fin:f.fin }, upd:now() };
+  E.burbujas.push(b); guardar();
+  confeti(25);
+  avisoMascota(p, `⚡ ¡${p.nombre} tomó "${f.nombre}"! Hazla antes de las ${new Date(f.fin).getHours()}:00 y gana +${f.bonus} pts extra.`);
+  pintarActual(); pintarTop();
+}
+/* Los relojes de la pantalla se mueven cada segundo */
+setInterval(() => {
+  const r = document.querySelectorAll(".reloj[data-fin]"); let vencio = false;
+  r.forEach(el => { const ms = +el.dataset.fin - ahora(); el.textContent = reloj(ms); if(ms <= 0) vencio = true; });
+  if(vencio && L.pantalla === "casa") pintarFlash();
+}, 1000);
+
+/* Recordatorio diario a la hora elegida (mientras la app esté abierta o al abrirla) */
+function recordatorio(){
+  const h = new Date(ahora()).getHours(), hoy = diaClave(ahora());
+  if(h < L.hora || L.ultRecordatorio === hoy) return;
+  const faltan = ACT().filter(m => !hoyHizo(m.id));
+  L.ultRecordatorio = hoy; guardar();
+  if(!faltan.length) return;
+  const nombres = faltan.map(m => m.nombre).join(", ").replace(/, ([^,]*)$/, " y $1");
+  const txt = `${nombres}: sus animalitos esperan una burbuja hoy. ¡No pierdan la racha!`;
+  notificarSistema("Livia", txt);
+  avisoMascota(faltan[0], txt, true);
+}
+
+function abrirHoja(html){ document.getElementById("hoja").innerHTML = html; document.getElementById("velo").classList.add("ver"); }
+function cerrarHoja(){ document.getElementById("velo").classList.remove("ver"); }
+document.getElementById("velo").onclick = e => { if(e.target.id === "velo") cerrarHoja(); };
+document.getElementById("hoja").addEventListener("click", e => { if(e.target.closest("[data-cerrar]")) cerrarHoja(); });
+
+/* Escena: el animalito se va de mochilero (o vuelve) */
+const colaEscenas = []; let escenaActiva = false;
+function revisarMascotas(){
+  ACT().forEach(m => {
+    const ido = animo(m) === "ido", visto = L.vistos[m.id];
+    if(ido && visto !== "ido") colaEscenas.push({ m, tipo:"se-va" });
+    if(!ido && visto === "ido") colaEscenas.push({ m, tipo:"vuelve" });
+    L.vistos[m.id] = ido ? "ido" : "ok";
+  });
+  guardar(); siguienteEscena();
+}
+function siguienteEscena(){
+  if(escenaActiva || !colaEscenas.length) return;
+  const { m, tipo } = colaEscenas.shift(); escenaActiva = true;
+  const e = document.getElementById("esc"), v = document.getElementById("viajero"), c = document.getElementById("escCartel");
+  const nom = nomAni(m), g = gAni(m);
+  v.className = "viajero quieto"; c.className = "cartel";
+  if(tipo === "se-va"){
+    v.innerHTML = `<div class="globo">Me voy de mochiler${g}...</div>` + mochileroSVG(m.animal, "triste");
+    c.innerHTML = `<h3>¡${m.nombre}, tu ${nom} se fue!</h3><p>Pasaron ${DIAS_ABANDONO} días sin que hicieras una tarea. Agarró su mochilita y se fue a recorrer la sierra.</p><p><b>Para que vuelva: revienta una burbuja.</b></p><button class="btn prim" id="escOk">Lo voy a traer de vuelta</button>`;
+    notificarSistema("Livia", `${m.nombre}: tu ${nom} se fue de mochiler${g}.`);
+    requestAnimationFrame(() => { v.className = "viajero se-va"; });
+  } else {
+    v.innerHTML = `<div class="globo">¡Volví!</div>` + mochileroSVG(m.animal, "feliz");
+    c.innerHTML = `<h3>¡Tu ${nom} volvió, ${m.nombre}!</h3><p>Vio que hiciste una tarea y regresó corriendo. No lo vuelvas a dejar solo.</p><button class="btn prim" id="escOk">¡Bienvenid${g}!</button>`;
+    requestAnimationFrame(() => { v.className = "viajero vuelve"; });
+  }
+  e.classList.add("ver"); setTimeout(() => c.classList.add("ver"), 250);
+  if(navigator.vibrate) try{ navigator.vibrate(tipo === "se-va" ? [200, 100, 200] : 80); }catch(x){}
+  document.getElementById("escOk").onclick = () => { e.classList.remove("ver"); escenaActiva = false; pintarActual(); setTimeout(siguienteEscena, 300); };
+}
+
+const burbujaHTML = b => {
+  const t = T(b.tareaId);
+  const fx = b.flash && b.estado === "pendiente" && ahora() <= b.flash.fin;
+  return `<button class="burbuja ${fx ? "esflash" : ""}" data-b="${b.id}" style="--c:${colorT(t)}" aria-label="${esc(t.nombre)}">${svg(t.ico)}<span class="m">${t.minutos}′</span>${fx ? `<span class="ex">⚡+${b.flash.bonus}</span>` : b.origen && b.origen !== b.resp ? '<span class="ex">+5</span>' : ""}</button>`;
+};
+
+/* =========================================================
+   3. CASA: anotar y agregar tareas
+   ========================================================= */
+function pintarCasa(){
+  pintarFlash();
+  const gente = (jueza() ? [jueza()] : []).concat(ACT());
+  if(!gente.some(m => m.id === L.respSel)) L.respSel = idDe(gente[0]);
+  document.getElementById("elegirResp").innerHTML = gente.map(p =>
+    `<div style="position:relative"><button class="persona ${p.id === L.respSel ? "on" : ""}" data-p="${p.id}" style="width:100%">${avatar(p)}${esc(p.nombre)}<small>${esJueza(p) ? `Mamá · ${cargaMama().length} maletas` : `${esc(p.parentesco)} · ${p.edad}`}</small></button><button class="tedit" data-ani="${p.id}" aria-label="Cambiar animalito" style="position:absolute;top:-6px;right:-4px;width:26px;height:26px;padding:3px">${svg("lapiz")}</button></div>`).join("");
+  document.querySelectorAll("#elegirResp [data-ani]").forEach(b => b.onclick = () => hojaAnimal(M(b.dataset.ani)));
+  document.querySelectorAll("#elegirResp .persona").forEach(b => b.onclick = () => { L.respSel = b.dataset.p; guardar(); pintarCasa(); });
+  const resp = M(L.respSel);
+  pintarMascota();
+  const POS = [[11,14],[11,44],[11,74],[89,14],[89,44],[89,74]];
+  document.getElementById("hots").innerHTML = TAR().slice(0, 6).map((t, i) =>
+    `<button class="hot ${resp.edad < t.edadMin ? "no" : ""}" data-t="${t.id}" style="left:${POS[i][0]}%;top:${POS[i][1]}%">${svg(t.ico)}<span>${esc(t.nombre.length > 10 ? t.nombre.slice(0, 9) + "…" : t.nombre)} · ${t.minutos}′</span></button>`).join("");
+  document.querySelectorAll(".hot").forEach(h => h.onclick = () => anotar(T(h.dataset.t), h));
+  document.getElementById("listaTareas").innerHTML = TAR().map(t =>
+    `<div class="trow ${resp.edad < t.edadMin ? "no" : ""}"><button class="tmain" data-t="${t.id}">${svg(t.ico)}<span class="tn">${esc(t.nombre)}<small>${t.minutos} min · desde ${t.edadMin} años</small></span><span class="nivel ${t.nivel}">${NIVELES[t.nivel].n}</span></button><button class="tedit" data-e="${t.id}" aria-label="Editar">${svg("lapiz")}</button></div>`).join("");
+  document.querySelectorAll("#listaTareas .tmain").forEach(b => b.onclick = () => anotar(T(b.dataset.t), b));
+  document.querySelectorAll("#listaTareas .tedit").forEach(b => b.onclick = () => hojaTarea(T(b.dataset.e)));
+}
+document.getElementById("nuevaTarea").onclick = () => hojaTarea(null);
+
+function pintarMascota(){
+  const m = M(L.respSel), a = animo(m), c = carga(m.id), mama = esJueza(m), n = mama ? cargaMama().length : bultosDe(m.id);
+  document.getElementById("mascotaTit").textContent = `${ANI[m.animal].n} de ${m.nombre}`;
+  const pendientesMascota = BUR().filter(b => b.resp === m.id && b.estado === "pendiente").length;
+  document.getElementById("mascotaEstado").textContent = mama ? textoAnimo(m) + " · la eligió la familia" : textoAnimo(m) + " · " + pendientesMascota + " tareas pendientes · racha " + racha(m.id);
+  const bicho = document.getElementById("bicho");
+  bicho.dataset.animo = a;
+  bicho.innerHTML = a === "ido"
+    ? `<svg viewBox="0 0 200 200">${fueSVG("").replace(/<\/?svg[^>]*>/g, "").replace("<circle", '<circle transform="translate(40,40) scale(2)"')}<text x="100" y="196" text-anchor="middle" font-size="15" font-weight="bold" fill="#2b1d14">Se fue de mochiler${gAni(m)}</text></svg>`
+    : `<svg viewBox="0 0 200 200">${cuerpoSVG(m.animal, a, n)}</svg>`;
+  bicho.onclick = () => { bicho.classList.remove("salta"); void bicho.offsetWidth; bicho.classList.add("salta"); const [t, al] = mensajeMascota(m); avisoMascota(m, t, al); };
+  if(mama){ const nm = cargaMama().length; document.getElementById("cargaTxt").innerHTML = nm ? `Lleva <b>${nm} maleta${nm > 1 ? "s" : ""}</b> de la casa. Cada tarea que otra persona haga (y mamá confirme) es una maleta menos.` : `¡Sin maletas! La familia se repartió todo.`; return; }
+  document.getElementById("cargaTxt").innerHTML = c ? `Carga en la espalda: <b>${fmt(c)}</b> · ${BUR().filter(b => b.resp === m.id && b.estado === "pendiente").length} tareas${n >= 3 ? " · ¡está muy pesada!" : ""}` : `Sin carga. ¡${esc(m.nombre)} puede ayudar con algo!`;
+}
+function anotar(t, desde){
+  const p = M(L.respSel);
+  if(!p || !USR().some(m => m.id === p.id)) return aviso("Primero elige a una persona.", true);
+  if(p.edad < t.edadMin){ aviso(`${t.nombre} es desde los ${t.edadMin} años. ${p.nombre} tiene ${p.edad}.`, true); return; }
+  const b = { id:uid("b"), tareaId:t.id, resp:p.id, estado:"pendiente", origen:null, likes:[], verificadaPor:null, cobrada:false, creada:ahora(), hechaEn:null, upd:now() };
+  E.burbujas.push(b);
+  const r = desde.getBoundingClientRect(), bichoEl = document.getElementById("bicho");
+  const enCasa = bichoEl && bichoEl.offsetParent;
+  const dest = enCasa ? bichoEl.getBoundingClientRect() : document.querySelector('.nav [data-p="mochilas"]').getBoundingClientRect();
+  const v = document.createElement("div");
+  v.className = "vuela"; v.innerHTML = burbujaHTML(b);
+  v.style.left = r.left + 8 + "px"; v.style.top = r.top + 8 + "px";
+  document.body.appendChild(v);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    v.style.left = dest.left + dest.width * .55 - 23 + "px"; v.style.top = dest.top + dest.height * .2 + "px"; v.style.transform = "scale(.5)"; v.style.opacity = ".6";
+  }));
+  setTimeout(() => { v.remove(); if(enCasa){ pintarMascota(); const bb = document.getElementById("bicho"); bb.classList.remove("peso"); void bb.offsetWidth; bb.classList.add("peso"); } }, 820);
+  aviso(esJueza(p) ? `${t.nombre} (${t.minutos} min) es una maleta más para el animalito de mamá. ¿Quién se la lleva?` : `${t.nombre} (${t.minutos} min) entró a la mochila de ${p.nombre}`);
+  guardar(); pintarBadges();
+}
+
+function hojaTarea(t){
+  const nuevo = !t;
+  const d = t || { nombre:"", minutos:30, nivel:"medio", edadMin:6, ico:"estrella" };
+  let nivel = d.nivel, ico = d.ico, borrar = false;
+  const responsable = M(L.respSel);
+  abrirHoja(`<h3>${nuevo ? "Agregar una tarea" : "Editar tarea"}</h3>
+    <p class="sub" style="margin:0 0 10px">Escribe qué hay que hacer y selecciona cuánto esfuerzo requiere. La tarea quedará en la lista de Casa.</p>
+    <div class="aviso-caja"><b>¿Quién la hará?</b><br>${responsable ? `${esc(responsable.nombre)} está seleccionado.` : "Primero selecciona a una persona en Casa."} Después de guardar, toca esta tarea para ponerla en su mochila.</div>
+    <div class="campo"><label for="tNom">Nombre de la tarea</label><input id="tNom" maxlength="30" value="${esc(d.nombre)}" placeholder="Ej.: Lavar los platos"></div>
+    <div class="campo"><label>Intensidad / esfuerzo</label><div class="chips" id="tNivel">${Object.entries(NIVELES).map(([k, v]) => `<button type="button" class="chip ${k === nivel ? "on" : ""}" data-n="${k}">${v.n === "Bajo" ? "Baja" : v.n === "Medio" ? "Media" : "Alta"} · ${v.pts} pts</button>`).join("")}</div><div class="nota" style="margin-top:7px">Baja: 5 puntos · Media: 10 puntos · Alta: 20 puntos</div></div>
+    <div class="dos campo"><div><label for="tMin">Duración (minutos)</label><input id="tMin" type="number" inputmode="numeric" min="5" max="600" value="${d.minutos}"></div>
+      <div><label for="tEdad">Edad mínima</label><input id="tEdad" type="number" inputmode="numeric" min="3" max="99" value="${d.edadMin}"></div></div>
+    <div class="campo"><label>Dibujo de la tarea</label><div class="icos" id="tIco">${ICONOS_TAREA.map(k => `<button type="button" class="${k === ico ? "on" : ""}" data-i="${k}" aria-label="${k}">${svg(k)}</button>`).join("")}</div></div>
+    <div class="error" id="tErr"></div>
+    <button class="btn prim" id="tGuardar">${nuevo ? "Guardar tarea" : "Guardar cambios"}</button>
+    ${nuevo ? "" : `<button class="btn ancho peligro" id="tBorrar">Borrar tarea</button>`}
+    <button class="btn ancho" data-cerrar>Volver sin guardar</button>`);
+  document.querySelectorAll("#tNivel .chip").forEach(c => c.onclick = () => { nivel = c.dataset.n; document.querySelectorAll("#tNivel .chip").forEach(x => x.classList.toggle("on", x === c)); });
+  document.querySelectorAll("#tIco button").forEach(c => c.onclick = () => { ico = c.dataset.i; document.querySelectorAll("#tIco button").forEach(x => x.classList.toggle("on", x === c)); });
+  document.getElementById("tGuardar").onclick = () => {
+    const nombre = document.getElementById("tNom").value.trim(), minutos = parseInt(document.getElementById("tMin").value, 10), edadMin = parseInt(document.getElementById("tEdad").value, 10);
+    const err = document.getElementById("tErr");
+    if(!nombre) return err.textContent = "Escribe el nombre de la tarea.";
+    if(isNaN(minutos) || minutos < 5 || minutos > 600) return err.textContent = "Los minutos van de 5 a 600.";
+    if(isNaN(edadMin) || edadMin < 3 || edadMin > 99) return err.textContent = "La edad mínima va de 3 a 99 años.";
+    if(nuevo) E.tareas.push({ id:uid("t"), nombre, minutos, nivel, edadMin, ico, upd:now() });
+    else Object.assign(t, { nombre, minutos, nivel, edadMin, ico, upd:now() });
+    guardar(); cerrarHoja(); pintarCasa(); aviso(nuevo ? `Tarea "${nombre}" agregada` : "Tarea actualizada");
+  };
+  if(!nuevo) document.getElementById("tBorrar").onclick = e => {
+    if(!borrar){ borrar = true; e.target.textContent = "¿Seguro? Toca otra vez para borrar"; return; }
+    t.borrado = true; t.upd = now();
+    E.burbujas.forEach(b => { if(b.tareaId === t.id && b.estado === "pendiente"){ b.borrado = true; b.upd = now(); } });
+    guardar(); cerrarHoja(); pintarCasa(); pintarBadges(); aviso("Tarea borrada");
+  };
+}
+
+/* =========================================================
+   4. MOCHILAS: ver la carga y marcar "¡La hice!"
+   ========================================================= */
+function pintarMamaMochila(){
+  const caja = document.getElementById("mamaMochila"), j = jueza();
+  if(!j){ caja.innerHTML = ""; return; }
+  const maletas = cargaMama(), n = maletas.length;
+  const suyas = maletas.filter(b => b.resp === j.id && b.estado === "pendiente");
+  const enCamino = maletas.filter(b => b.resp !== j.id);
+  const salieron = BUR().filter(b => b.origen === j.id && b.resp !== j.id && b.estado === "verificada" && !b.cobrada).length;
+  caja.innerHTML = `<div class="mama-card"><div class="fila-m">
+      <div class="pet" id="mamaPet"><svg viewBox="0 0 200 200">${cuerpoSVG(j.animal, animo(j), n)}</svg></div>
+      <div class="info"><h3>${esc(ANI[j.animal].n)} de ${esc(j.nombre)} <span class="jueza">MAMÁ</span></h3>
+        <div class="maletas">${n} <small>maleta${n === 1 ? "" : "s"} en la espalda</small></div>
+        <div>${textoAnimo(j)}. ${enCamino.length ? `<b>${enCamino.length}</b> ya las lleva la familia (falta el 👍). ` : ""}${salieron ? `Esta semana ya se fueron <b>${salieron}</b>.` : ""}</div></div></div>
+      <div class="lista">${suyas.map(burbujaHTML).join("") || '<span style="font-size:13px;color:#7a6a5a">No hay maletas por tomar. ¡Bien, familia!</span>'}</div>
+    </div>`;
+  caja.querySelectorAll(".burbuja").forEach(el => el.onclick = () => verBurbuja(el.dataset.b));
+}
+function pintarMochilas(flash = []){
+  pintarMamaMochila();
+  const ps = ACT();
+  const max = Math.max(600, ...ps.map(p => carga(p.id)));   // 10 h llenan la mochila
+  const liv = idDe(masLiviana());
+  document.getElementById("mochilas").innerHTML = ps.map(p => {
+    const c = carga(p.id), f = Math.min(1, c / max), y = 112 - f * 84;
+    const mias = BUR().filter(b => b.resp === p.id && b.estado === "pendiente");
+    const esperando = BUR().filter(b => b.resp === p.id && b.estado === "hecha").length;
+    return `<div class="mochila ${p.id === liv && ps.length > 1 ? "liviana" : ""} ${flash.includes(p.id) ? "flash" : ""}">
+      <div class="cab">${avatar(p)}<div>${esc(p.nombre)}<small>${textoAnimo(p)}</small></div></div>
+      <svg class="bolsa" viewBox="0 0 100 120"><defs><clipPath id="cl-${p.id}"><path d="M18 34 q0-10 10-10 h44 q10 0 10 10 v70 q0 10-10 10 h-44 q-10 0-10-10z"/></clipPath></defs>
+        <path d="M36 24 q0-18 14-18 q14 0 14 18" fill="none" stroke="#2b1d14" stroke-width="5"/>
+        <path d="M18 34 q0-10 10-10 h44 q10 0 10 10 v70 q0 10-10 10 h-44 q-10 0-10-10z" fill="#f6efe2"/>
+        <rect x="10" y="${y}" width="80" height="${120 - y}" fill="${p.color}" clip-path="url(#cl-${p.id})" style="transition:all .6s"/>
+        <path d="M18 34 q0-10 10-10 h44 q10 0 10 10 v70 q0 10-10 10 h-44 q-10 0-10-10z" fill="none" stroke="#2b1d14" stroke-width="4"/>
+        <rect x="32" y="74" width="36" height="18" rx="5" fill="#fff" fill-opacity=".85" stroke="#2b1d14" stroke-width="3"/>
+        ${f >= .95 ? '<path d="M78 30 l10-8 M82 40 l12-2 M76 22 l4-12" stroke="#2b1d14" stroke-width="3"/>' : ""}
+      </svg>
+      <div class="min">${fmt(c)}</div>
+      <div class="lista">${mias.map(burbujaHTML).join("") || '<span style="font-size:12px;color:#7a6a5a">Sin burbujas</span>'}</div>
+      ${esperando ? `<div style="font-size:11px;color:#7a6a5a">${esperando} esperando 👍</div>` : ""}
+    </div>`;
+  }).join("");
+  document.querySelectorAll("#mochilas .burbuja").forEach(el => el.onclick = () => verBurbuja(el.dataset.b));
+  pintarRuleta();
+}
+
+function verBurbuja(id){
+  const b = E.burbujas.find(x => x.id === id), t = T(b.tareaId), p = M(b.resp);
+  if(esJueza(p) && b.estado === "pendiente") return verMaletaMama(b);
+  const pts = ptsBase(b), puedo = L.yo === b.resp;
+  abrirHoja(`<div class="cab">${burbujaHTML(b)}<div><div style="font-size:20px;font-weight:bold">${esc(t.nombre)}</div>
+      <div style="font-size:14px">${t.minutos} minutos · nivel ${NIVELES[t.nivel].n} · desde ${t.edadMin} años</div>
+      <div style="font-size:14px">Responsable: <b>${esc(p.nombre)}</b></div></div></div>
+    ${b.origen && b.origen !== b.resp ? `<div style="font-size:14px;background:#ffe1dc;border-radius:10px;padding:6px 10px;margin-bottom:8px">Esta tarea antes estaba en la mochila de ${esc(M(b.origen).nombre)}: vale +5 puntos extra.</div>` : ""}
+    <button class="btn prim" id="reventar" ${puedo ? "" : "disabled"}>${puedo ? `¡La hice! (${pts} pts)` : `Solo ${esc(p.nombre)} puede marcarla`}</button>
+    ${b.flash ? `<div style="font-size:14px;background:#fff3c4;border-radius:10px;padding:6px 10px;margin:8px 0">⚡ Flash: ${ahora() <= b.flash.fin ? `+${b.flash.bonus} pts si la marcas antes de las ${new Date(b.flash.fin).getHours()}:00 (quedan <span class="reloj" data-fin="${b.flash.fin}">${reloj(b.flash.fin - ahora())}</span>)` : "se pasó la hora, ya no da el extra"}</div>` : ""}
+    <div style="font-size:13px;color:#7a6a5a;margin-top:8px">${puedo ? (jueza() ? "Después mamá te da 👍 y tus puntos llegan el domingo." : "Después otra persona de la familia te da 👍 y tus puntos llegan el domingo.") : `Si eres ${esc(p.nombre)}, toca tu perfil arriba a la derecha.`}</div>
+    <button class="btn ancho" data-cerrar>Cerrar</button>`);
+  if(puedo) document.getElementById("reventar").onclick = () => {
+    const el = document.querySelector(`#mochilas .burbuja[data-b="${id}"]`);
+    cerrarHoja(); if(el) el.classList.add("pop");
+    setTimeout(() => {
+      const rAntes = racha(p.id);
+      b.estado = "hecha"; b.hechaEn = ahora(); b.upd = now();
+      guardar(); pintarMochilas([b.resp]); pintarTop(); pintarBadges();
+      const r = racha(p.id);
+      if(flashVale(b)) confeti(30);
+      avisoMascota(p, r > rAntes && r > 1 ? `¡Racha de ${r} días! Ahora ${jueza() ? "mamá" : "alguien de la familia"} te tiene que dar 👍.` : `¡Bien, ${p.nombre}! Pide a ${jueza() ? "mamá" : "alguien de la familia"} que te dé 👍 en Validar.`);
+      revisarMascotas();
+    }, 420);
+  };
+}
+
+/* Una maleta de mamá: alguien se la lleva (+5) o mamá dice que ya la hizo ella */
+function verMaletaMama(b){
+  const t = T(b.tareaId), j = jueza(), m = yo();
+  const soyJueza = m && esJueza(m), juega = m && ACT().some(x => x.id === m.id), edadOk = juega && m.edad >= t.edadMin;
+  const pts = ((NIVELES[t.nivel] || {}).pts || 5) + 5;
+  abrirHoja(`<div class="cab">${burbujaHTML(b)}<div><div style="font-size:20px;font-weight:bold">${esc(t.nombre)}</div>
+      <div style="font-size:14px">${t.minutos} minutos · nivel ${NIVELES[t.nivel].n} · desde ${t.edadMin} años</div>
+      <div style="font-size:14px">Es una maleta en la espalda del animalito de ${esc(j.nombre)} (${esc(ANI[j.animal].n.toLowerCase())})</div></div></div>
+    ${soyJueza ? `<div class="aviso-caja">Eres mamá: no te toca cargarla. Espera a que alguien se la lleve, o gira la ruleta.</div>
+      <button class="btn ancho" id="laHiceYo">Ya la hice yo (sale sin puntos)</button>`
+    : `<button class="btn prim" id="meLaLlevo" ${edadOk ? "" : "disabled"}>${!juega ? "Elige tu perfil arriba" : edadOk ? `¡Yo me la llevo! (${pts} pts)` : `Es desde los ${t.edadMin} años`}</button>
+      <div style="font-size:13px;color:#7a6a5a;margin-top:8px">Pasa a tu mochila con +5 extra. Cuando la hagas y mamá dé 👍, la maleta se va de su espalda.</div>`}
+    <button class="btn ancho" data-cerrar>Cerrar</button>`);
+  const ll = document.getElementById("meLaLlevo");
+  if(ll && edadOk) ll.onclick = () => {
+    b.origen = j.id; b.resp = m.id; b.upd = now();
+    guardar(); cerrarHoja(); pintarMochilas([m.id]); pintarBadges(); pintarTop();
+    avisoMascota(j, `¡${m.nombre} se llevó "${t.nombre}"! El animalito de mamá respira un poquito.`);
+  };
+  const hy = document.getElementById("laHiceYo");
+  if(hy) hy.onclick = () => {
+    b.estado = "verificada"; b.hechaEn = ahora(); b.verificadaPor = j.id; b.likes = []; b.sinPuntos = true; b.upd = now();
+    guardar(); cerrarHoja(); maletaSeVa(); pintarActual(); pintarBadges();
+  };
+}
+
+/* =========================================================
+   5. RULETA: algoritmo de reglas (sin IA)
+   ========================================================= */
+function pintarRuleta(){
+  const ps = ACT(), n = ps.length, R = 62, cx = 70, cy = 70;
+  const rueda = document.getElementById("rueda"), btn = document.getElementById("girar"), q = document.getElementById("quienGira");
+  const j = jueza(), deMama = j ? BUR().filter(b => b.resp === j.id && b.estado === "pendiente").length : 0;
+  if(n < 1 || (n < 2 && !deMama)){ rueda.innerHTML = `<circle cx="70" cy="70" r="62" fill="#eee" stroke="#2b1d14" stroke-width="3"/>`; q.textContent = n < 1 ? "Agreguen a la familia para girar." : "Se necesitan al menos 2 personas."; btn.disabled = true; return; }
+  rueda.innerHTML = n === 1 ? `<circle cx="70" cy="70" r="62" fill="${ps[0].color}" stroke="#2b1d14" stroke-width="3"/><text x="70" y="50" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">${esc(ps[0].nombre.slice(0, 7))}</text><circle cx="70" cy="70" r="10" fill="#ffd23f" stroke="#2b1d14" stroke-width="3"/>` : ps.map((p, i) => {
+    const a0 = (i * 360 / n - 90) * Math.PI / 180, a1 = ((i + 1) * 360 / n - 90) * Math.PI / 180, am = ((i + .5) * 360 / n - 90) * Math.PI / 180;
+    return `<path d="M${cx} ${cy} L${cx + R * Math.cos(a0)} ${cy + R * Math.sin(a0)} A${R} ${R} 0 0 1 ${cx + R * Math.cos(a1)} ${cy + R * Math.sin(a1)}Z" fill="${p.color}" stroke="#2b1d14" stroke-width="3"/>
+      <text x="${cx + 38 * Math.cos(am)}" y="${cy + 38 * Math.sin(am) + 4}" text-anchor="middle" font-size="${n > 5 ? 9 : 12}" font-weight="bold" fill="#fff">${esc(p.nombre.slice(0, 7))}</text>`;
+  }).join("") + `<circle cx="70" cy="70" r="10" fill="#ffd23f" stroke="#2b1d14" stroke-width="3"/>`;
+  const liv = masLiviana(), soyJueza = j && L.yo === j.id, puede = liv.id === L.yo || soyJueza;
+  const extra = deMama ? ` Primero reparte las <b>${deMama}</b> maletas de mamá.` : "";
+  q.innerHTML = soyJueza ? `Eres mamá: puedes girar para repartir tus maletas.${extra}`
+              : puede ? `Te toca girar, <b>${esc(yo().nombre)}</b>: tienes la mochila más liviana.${extra}`
+                      : `Gira quien tenga la mochila más liviana: <b>${esc(liv.nombre)}</b>${j ? " (o mamá)" : ""}. Así mamá no vuelve a ser la organizadora.${extra}`;
+  btn.disabled = !puede;
+  document.getElementById("movs").innerHTML = E.ultimaRuleta || "";
+}
+
+function calcularReparto(){
+  const ps = ACT(), movs = [], c = {}; ps.forEach(p => c[p.id] = carga(p.id));
+  const asig = {};   // reparto simulado: id de burbuja -> nuevo responsable
+  // 1) Primero se vacía la espalda del animalito de mamá
+  const j = jueza();
+  if(j) BUR().filter(b => b.resp === j.id && b.estado === "pendiente").sort((a, b) => T(b.tareaId).minutos - T(a.tareaId).minutos).forEach(b => {
+    const t = T(b.tareaId), cand = ps.filter(p => p.edad >= t.edadMin).sort((a, b) => c[a.id] - c[b.id]);
+    if(!cand.length) return;
+    const cerca = cand.filter(p => c[p.id] <= c[cand[0].id] + 60), nuevo = cerca[Math.floor(Math.random() * cerca.length)];
+    movs.push({ b, de:j.id, a:nuevo.id }); asig[b.id] = nuevo.id; c[nuevo.id] += t.minutos;
+  });
+  // 2) Después se emparejan las mochilas de quienes juegan
+  for(let i = 0; i < 50; i++){
+    const orden = ps.slice().sort((a, b) => c[b.id] - c[a.id]);
+    const liviana = orden[orden.length - 1];
+    let movida = false;
+    for(const llena of orden){   // empieza por la mochila más llena
+      if(c[llena.id] - c[liviana.id] < UMBRAL) break;
+      const suyas = BUR().filter(b => (asig[b.id] || b.resp) === llena.id && b.estado === "pendiente" && !b.flash)
+                         .sort((a, b) => T(b.tareaId).minutos - T(a.tareaId).minutos);
+      for(const b of suyas){
+        const t = T(b.tareaId);
+        // candidatos: tienen edad y, después de recibirla, quedan con menos carga que quien la entrega
+        const cand = ps.filter(p => p.id !== llena.id && p.edad >= t.edadMin && c[p.id] + t.minutos < c[llena.id]).sort((a, b) => c[a.id] - c[b.id]);
+        if(!cand.length) continue;
+        const cerca = cand.filter(p => c[p.id] <= c[cand[0].id] + 60);
+        const nuevo = cerca[Math.floor(Math.random() * cerca.length)];   // aquí gira la ruleta
+        movs.push({ b, de:llena.id, a:nuevo.id }); asig[b.id] = nuevo.id;
+        c[llena.id] -= t.minutos; c[nuevo.id] += t.minutos;
+        movida = true; break;
+      }
+      if(movida) break;
+    }
+    if(!movida) break;
+  }
+  return movs;
+}
+
+let giro = 0;
+document.getElementById("girar").onclick = () => {
+  const btn = document.getElementById("girar"); btn.disabled = true;
+  const movs = calcularReparto(), j0 = jueza();
+  if(!movs.length){ aviso("Las mochilas ya están parecidas. ¡Bien hecho!"); pintarRuleta(); return; }
+  giro += 1440 + Math.floor(Math.random() * 360);
+  document.getElementById("rueda").style.transform = `rotate(${giro}deg)`;
+  document.getElementById("movs").innerHTML = "<div>Girando...</div>";
+  setTimeout(() => {
+    const final = new Map();   // si una burbuja se movió dos veces, se muestra solo de dónde salió y a dónde llegó
+    movs.forEach(m => { const prev = final.get(m.b.id); final.set(m.b.id, { b:m.b, de:prev ? prev.de : m.de, a:m.a }); });
+    final.forEach(m => { if(!m.b.origen) m.b.origen = m.de; m.b.resp = m.a; if(m.b.origen === m.b.resp) m.b.origen = null; m.b.upd = now(); });
+    if(navigator.vibrate) try{ navigator.vibrate(60); }catch(e){}
+    const reales = [...final.values()].filter(m => m.de !== m.a);
+    const lista = reales.map(m => `<div>${esc(T(m.b.tareaId).nombre)}: ${esc(M(m.de).nombre)} → <b>${esc(M(m.a).nombre)}</b></div>`).join("");
+    E.ultimaRuleta = `<b>Reparto de esta semana</b>${lista}<div style="color:#7a6a5a">La ruleta solo da tareas a quien tiene edad para hacerlas. Cada tarea movida vale +5.</div>`;
+    guardar(); pintarMochilas(reales.map(m => m.a).concat(reales.map(m => m.de))); pintarBadges();
+    aviso(`¡Listo! ${reales.length} burbujas cambiaron de mochila`);
+    if(reales.some(m => j0 && m.de === j0.id)) confeti(30);
+  }, 2700);
+};
+
+/* =========================================================
+   6. VALIDAR: cualquiera confirma con 👍 lo que hizo otra persona
+   ========================================================= */
+function hace(ms){ const m = Math.round((ahora() - ms) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; }
+function pintarValidar(){
+  const por = BUR().filter(b => b.estado === "hecha").sort((a, b) => b.hechaEn - a.hechaEn);
+  const conf = BUR().filter(b => b.estado === "verificada" && !b.cobrada && !b.sinPuntos).sort((a, b) => b.hechaEn - a.hechaEn);
+  const j = jueza();
+  document.getElementById("validarSub").textContent = j
+    ? (L.yo === j.id ? `${j.nombre}, tú confirmas: si viste que la tarea se hizo, da 👍. Cada 👍 a una tarea tuya es una maleta menos para tu animalito.`
+                     : `${j.nombre} (mamá) confirma con 👍. Tú puedes dar 👍 de gracias (+1) a lo que ya está confirmado.`)
+    : "Si viste que la otra persona hizo la tarea, dale 👍. Así gana sus puntos. Nadie se confirma a sí mismo.";
+  document.getElementById("porConfirmar").innerHTML = `<h3>${svg("pulgar")} Esperando un 👍 (${por.length})</h3>` + (por.length ? por.map(b => {
+    const t = T(b.tareaId), p = M(b.resp), mia = b.resp === L.yo, ok = puedeConfirmar(b);
+    const nota = [b.origen && j && b.origen === j.id ? "maleta de mamá" : "", flashVale(b) ? "⚡ flash a tiempo" : "", mia ? (j ? "mamá debe confirmar" : "otra persona debe confirmar") : ""].filter(Boolean).join(" · ");
+    return `<div class="item">${avatar(p)}<div class="txt"><b>${esc(p.nombre)}</b> dice que hizo <b>${esc(t.nombre)}</b><small>${t.minutos} min · ${NIVELES[t.nivel].n} · ${hace(b.hechaEn)}${nota ? " · " + nota : ""}</small></div>
+      <button class="like grande" data-v="${b.id}" ${ok ? "" : "disabled"}>${svg("pulgar")}<span>${ok || !j ? "Lo hizo" : "Solo mamá"}</span></button></div>`;
+  }).join("") : '<div style="font-size:14px">No hay tareas esperando confirmación.</div>');
+  document.getElementById("confirmadas").innerHTML = `<h3>${svg("check")} Confirmadas esta semana</h3><div class="nota">Puedes sumar un 👍 extra de gracias: +1 punto.</div>` + (conf.length ? conf.map(b => {
+    const t = T(b.tareaId), p = M(b.resp), mia = b.resp === L.yo, ya = (b.likes || []).includes(L.yo);
+    return `<div class="item">${avatar(p)}<div class="txt"><b>${esc(p.nombre)}</b> hizo <b>${esc(t.nombre)}</b><small>+${ptsB(b)} pts el domingo · confirmó ${esc(M(b.verificadaPor).nombre)}${b.likes.length > 1 ? " · 👍 de " + b.likes.map(g => esc(M(g).nombre)).join(", ") : ""}</small></div>
+      <button class="like ${ya ? "dada" : ""}" data-l="${b.id}" ${mia || ya ? "disabled" : ""}>${svg("corazon")}<span>${b.likes.length}</span></button></div>`;
+  }).join("") : '<div style="font-size:14px">Todavía no hay tareas confirmadas.</div>');
+  document.querySelectorAll("[data-v]:not([disabled])").forEach(g => g.onclick = () => {
+    const b = E.burbujas.find(x => x.id === g.dataset.v), p = M(b.resp);
+    b.estado = "verificada"; b.verificadaPor = L.yo; b.likes = [L.yo]; b.upd = now();
+    guardar(); pintarValidar(); pintarTop(); pintarBadges();
+    if(j && b.origen === j.id){
+      maletaSeVa(); confeti(35);
+      const q = cargaMama().length;
+      avisoMascota(j, `¡Una maleta menos! ${p.nombre} gana ${ptsB(b)} pts. ${q ? `Al animalito de mamá le quedan ${q}.` : "¡Mamá ya no carga nada!"}`);
+    } else {
+      if(flashVale(b)) confeti(25);
+      avisoMascota(p, `¡${yo().nombre} confirmó! ${p.nombre} gana ${ptsB(b)} pts. Llegan el domingo.`);
+    }
+  });
+  document.querySelectorAll("[data-l]:not([disabled])").forEach(g => g.onclick = () => {
+    const b = E.burbujas.find(x => x.id === g.dataset.l);
+    b.likes.push(L.yo); b.upd = now();
+    guardar(); pintarValidar(); pintarTop();
+    aviso(`${yo().nombre} le dio gracias a ${M(b.resp).nombre} (+1)`);
+  });
+}
+
+/* =========================================================
+   7. RANKING, RACHAS, MASCOTAS Y CIERRE DE SEMANA
+   ========================================================= */
+function rankingSemana(){ return ACT().map(m => ({ id:m.id, pts:porCobrar(m.id), r:racha(m.id) })).sort((a, b) => b.pts - a.pts || b.r - a.r); }
+function pintarRanking(){
+  const lista = rankingSemana();
+  const dias = Math.max(0, Math.ceil((E.semana.fin - ahora()) / DIA));
+  document.getElementById("faltan").innerHTML = `Semana ${E.semana.n}. Los puntos llegan el domingo en la noche: ${dias <= 1 ? "<b>¡hoy!</b>" : `faltan <b>${dias} días</b>`}.`;
+  const top = [lista[1], lista[0], lista[2]], alto = [70, 100, 50], puesto = [2, 1, 3];
+  document.getElementById("podio").innerHTML = top.map((x, i) => x ? `<div class="col">${i === 1 ? `<svg viewBox="0 0 48 48" style="width:30px;height:30px;display:block;margin:0 auto">${ICO.trofeo}</svg>` : ""}${avatar(M(x.id))}${esc(M(x.id).nombre)}<div class="base" style="height:${alto[i]}px;background:${i === 1 ? "#ffcf5a" : "#ffe9b0"}">${puesto[i]}<small>${x.pts} pts</small></div></div>` : `<div class="col"></div>`).join("");
+  document.getElementById("rankLista").innerHTML = lista.map((x, i) => { const m = M(x.id);
+    return `<div class="rk"><span class="pos">${i + 1}</span>${avatar(m)}<div class="nom"><b>${esc(m.nombre)}</b><span class="nv">Nv ${nivelDe(m.id)}</span><small>${esc(m.parentesco)} · ${porCobrar(m.id)} pts por cobrar · saldo ${saldo(m.id)}</small></div>
+      <span class="racha ${x.r ? "" : "off"}">${svg("fuego")}${x.r}</span></div>`; }).join("");
+  document.getElementById("mascotas").innerHTML = ACT().map(m => { const d = diasSin(m), a = animo(m);
+    return `<div class="rk">${avatar(m)}<div class="nom"><b>${esc((ANI[m.animal]||ANI.pollito).n || "")} de ${esc(m.nombre)}</b><small>${textoAnimo(m)} · ${d <= 0 ? "hizo tareas hoy" : d === 1 ? "1 día sin tareas" : d + " días sin tareas"}</small></div>
+      ${a === "ido" ? '<span class="nivel alto">se fue</span>' : a === "triste" ? '<span class="nivel medio">¡ojo!</span>' : ""}</div>`; }).join("");
+  // Carga de la semana
+  const ps = ACT(), max = Math.max(60, ...ps.map(p => carga(p.id) + hecho(p.id)));
+  document.getElementById("horas").innerHTML = ps.map(p => { const h = hecho(p.id), c = carga(p.id);
+    return `<div class="fila">${avatar(p)}<b>${esc(p.nombre)}</b><div class="barra"><i style="width:${h / max * 100}%;background:${p.color}"></i><i style="width:${c / max * 100}%;background:#d3c6b0"></i></div><span style="width:64px;text-align:right">${fmt(h + c)}</span></div>`; }).join("");
+  const ma = jueza();
+  if(ma){
+    const salieron = BUR().filter(b => b.origen === ma.id && b.resp !== ma.id && b.estado === "verificada" && !b.cobrada);
+    const quedan = cargaMama().length, tot = salieron.length + quedan, pct = tot ? Math.round(salieron.length / tot * 100) : 100;
+    const meta = 100 - META_MAMA, devuelto = salieron.reduce((s, b) => s + T(b.tareaId).minutos, 0);
+    document.getElementById("mamaCaja").innerHTML = `<div style="font-size:14px">De las maletas de ${esc(ma.nombre)} esta semana, la familia ya se llevó</div>
+      <div class="grande" style="color:${pct >= meta ? "#3c8a28" : "#c0392b"}">${pct} %</div>
+      <div class="medidor"><i style="width:${pct}%;background:${pct >= meta ? "#5fd35f" : "#e8734a"}"></i><span class="meta" style="left:${meta}%"></span></div>
+      <div style="font-size:13px;color:#7a6a5a">Meta del piloto: al menos ${meta} %. Tiempo devuelto a mamá: <b>${fmt(devuelto)}</b> · le quedan ${quedan} maleta${quedan === 1 ? "" : "s"}</div>`;
+  } else document.getElementById("mamaCaja").innerHTML = "";
+  const h = vivos(E.historial).sort((a, b) => b.n - a.n).slice(0, 4);
+  document.getElementById("historial").innerHTML = `<h3>${svg("trofeo")} Semanas anteriores</h3>` + (h.length ? h.map(s => { const g = s.ranking[0];
+    return `<div class="rk"><span class="pos">${s.n}</span>${g ? avatar(M(g.id)) : ""}<div class="nom"><b>Semana ${s.n}: ganó ${g ? esc(M(g.id).nombre) : "nadie"}</b><small>${s.ranking.map(r => esc(M(r.id).nombre) + " " + r.pts).join(" · ")}</small></div></div>`; }).join("") : '<div style="font-size:14px">Aún no se cerró ninguna semana.</div>');
+}
+
+/* Domingo en la noche: los puntos por cobrar LLEGAN al saldo de cada uno */
+function cerrarSemana(){
+  const n = E.semana.n, rk = rankingSemana(), llegada = {};
+  ACT().forEach(m => llegada[m.id] = { pts:porCobrar(m.id), bono:0, r:racha(m.id) });
+  E.burbujas.forEach(b => { if(!b.borrado && b.estado === "verificada" && !b.cobrada){ b.cobrada = true; b.semana = n; b.upd = now(); } });
+  ACT().forEach(m => { const r = llegada[m.id].r;
+    if(r >= 5){ const id = "bo" + n + "_" + m.id; if(!E.bonos.some(x => x.id === id)){ E.bonos.push({ id, quien:m.id, pts:10, motivo:`Racha de ${r} días`, semana:n, upd:now() }); llegada[m.id].bono = 10; } } });
+  if(!E.historial.some(h => h.id === "h" + n)) E.historial.push({ id:"h" + n, n, fin:E.semana.fin, ranking:rk.map(x => ({ id:x.id, pts:x.pts })), upd:now() });
+  E.semana = { n:n + 1, fin:E.semana.fin + 7 * DIA, upd:now() };
+  E.ultimaRuleta = null;
+  return { n, rk, llegada };
+}
+function revisarSemana(){
+  let ultimo = null, vueltas = 0;
+  while(ahora() >= E.semana.fin && vueltas++ < 60) ultimo = cerrarSemana();
+  if(!ultimo) return false;
+  guardar(); pintarTop();
+  const g = ultimo.rk[0];
+  notificarSistema("Livia", `¡Llegaron los puntos de la semana ${ultimo.n}!`);
+  abrirHoja(`<div style="text-align:center"><svg viewBox="0 0 48 48" style="width:64px;height:64px">${ICO.trofeo}</svg>
+    <h3>¡Llegaron los puntos de la semana ${ultimo.n}!</h3>
+    ${g && g.pts ? `<div style="font-size:15px;margin-bottom:8px">Ganó <b>${esc(M(g.id).nombre)}</b> con ${g.pts} puntos.</div>` : ""}</div>
+    ${ultimo.rk.map(x => { const m = M(x.id), l = ultimo.llegada[x.id] || { pts:0, bono:0 };
+      return `<div class="rk">${avatar(m)}<div class="nom"><b>${esc(m.nombre)}</b><small>${l.bono ? "Bono de racha +" + l.bono + " · " : ""}saldo: ${saldo(m.id)} pts</small></div><b>+${l.pts + l.bono}</b></div>`; }).join("")}
+    <button class="btn prim" data-cerrar style="margin-top:10px">¡A canjear premios!</button>`);
+  pintarActual();
+  return true;
+}
+
+/* =========================================================
+   8. PREMIOS
+   ========================================================= */
+/* Paseos de mamá: la alcancía familiar se canjea por los lugares que ella quiere conocer */
+function pintarPaseos(m){
+  const j = jueza(), pool = alcancia(), decide = !!m && (j ? esJueza(m) : esAdulto(m));
+  const quien = j ? esc(j.nombre) : "mamá";
+  const lista = vivos(E.paseos).slice().sort((a, b) => a.costo - b.costo);
+  const prox = lista.find(p => p.costo > pool);
+  const hechos = vivos(E.canjesPaseo).slice().sort((a, b) => b.cuando - a.cuando);
+  document.getElementById("paseos").innerHTML = `<h3>${svg("sol")} Los paseos de ${quien}</h3>
+    <div class="nota">Quiere conocer lugares más allá de su rutina, en equipo con sus hijos. Los puntos de todos llenan la alcancía y ${quien} elige a dónde van.</div>
+    <div class="alcancia"><svg viewBox="0 0 48 48" style="width:44px;height:44px;flex:none">${ICO.corazon}</svg><div><div class="grande">${pool} pts</div><div style="font-size:13px">en la alcancía${prox ? ` · faltan <b>${prox.costo - pool}</b> para “${esc(prox.nombre)}”` : lista.length ? " · ¡alcanza para todos!" : ""}</div></div></div>
+    ${lista.map(p => { const ok = pool >= p.costo;
+      return `<div class="paseo"><div class="ic">${svg(p.ico)}</div><div class="txt"><b>${esc(p.nombre)}</b><small>${p.costo} puntos${ok ? " · ¡ya alcanza!" : ""}</small><div class="mini"><i style="width:${Math.min(100, pool / p.costo * 100)}%"></i></div></div>
+        ${decide ? `<button class="btn" data-ps="${p.id}" ${ok ? "" : "disabled"}>¡Vamos!</button><button class="x" data-xps="${p.id}" aria-label="Quitar">×</button>`
+                 : `<span style="font-size:12px;font-weight:bold;flex:none;text-align:right">${ok ? "¡Listo!<br>mamá elige" : `faltan<br>${p.costo - pool}`}</span>`}</div>`; }).join("") || '<div style="font-size:14px">Aún no hay lugares.</div>'}
+    ${decide ? `<div class="form"><input id="psNombre" placeholder="Un lugar que quiero conocer" maxlength="40"><input id="psCosto" type="number" inputmode="numeric" min="10" max="2000" placeholder="Pts"></div><div class="error" id="psError"></div><button class="btn prim" id="psAgregar">Agregar lugar</button>` : ""}
+    ${hechos.length ? `<h3 style="margin-top:12px">Paseos que ya ganaron</h3>${hechos.slice(0, 5).map(c => `<div style="font-size:14px;padding:3px 0">✓ ${esc(c.nombre)} <span style="color:#7a6a5a;font-size:12px">· semana ${c.semana}</span></div>`).join("")}` : ""}`;
+  document.querySelectorAll("[data-ps]:not([disabled])").forEach(b => b.onclick = () => {
+    const ps = E.paseos.find(x => x.id === b.dataset.ps);
+    if(!ps || alcancia() < ps.costo) return;
+    E.canjesPaseo.push({ id:uid("cp"), paseoId:ps.id, nombre:ps.nombre, costo:ps.costo, semana:E.semana.n, cuando:ahora(), upd:now() });
+    guardar(); confeti(90); pintarPremios();
+    abrirHoja(`<div style="text-align:center">${j ? animalSVG(j.animal, "feliz", "") .replace("<svg ", '<svg style="width:150px;height:150px" ') : `<svg viewBox="0 0 48 48" style="width:90px">${ICO.sol}</svg>`}
+      <h3>¡Este domingo la familia lleva a ${quien} a: ${esc(ps.nombre)}!</h3>
+      <p style="font-size:15px">Lo ganaron entre todos repartiéndose la casa. Ese día nadie le deja maletas a mamá.</p>
+      <button class="btn prim" data-cerrar>¡Vamos!</button></div>`);
+  });
+  document.querySelectorAll("[data-xps]").forEach(b => b.onclick = () => { const ps = E.paseos.find(x => x.id === b.dataset.xps); ps.borrado = true; ps.upd = now(); guardar(); pintarPremios(); });
+  const add = document.getElementById("psAgregar");
+  if(add) add.onclick = () => {
+    const nombre = document.getElementById("psNombre").value.trim(), costo = parseInt(document.getElementById("psCosto").value, 10), err = document.getElementById("psError");
+    if(!nombre) return err.textContent = "Escribe el lugar.";
+    if(isNaN(costo) || costo < 10 || costo > 2000) return err.textContent = "Pon entre 10 y 2000 puntos.";
+    E.paseos.push({ id:uid("ps"), nombre, costo, ico:pick(["sol","estrella","corazon","agua","casa"]), upd:now() });
+    guardar(); pintarPremios(); aviso(`“${nombre}” se agregó a los paseos de mamá`);
+  };
+}
+function pintarPremios(){
+  const m = yo(), mis = saldo(m.id);
+  pintarPaseos(m);
+  const usadoDescanso = vivos(E.canjes).some(c => c.premioId === "descanso" && c.quien === m.id && c.semana === E.semana.n);
+  const fila = (pr, tipo) => {
+    const desc = pr.id === "descanso", ok = desc ? !usadoDescanso : mis >= pr.costo;
+    return `<div class="premio"><div class="ic">${svg(pr.ico)}</div><div class="txt"><b>${esc(pr.nombre)}</b><small>${esc(pr.detalle || "")}${pr.detalle ? " · " : ""}${desc ? "gratis, 1 por semana" : pr.costo + " puntos"}</small></div>
+      <button class="btn" data-pr="${pr.id}" data-tipo="${tipo}" ${ok ? "" : "disabled"}>${desc && usadoDescanso ? "Usado" : "Canjear"}</button></div>`;
+  };
+  const porC = porCobrar(m.id);
+  document.getElementById("premiosMios").innerHTML = esJueza(m)
+    ? `<h3>Hola, ${esc(m.nombre)}</h3><div class="nota">No juegas por puntos: confirmas las tareas con 👍 y tu premio son los paseos que la familia junta para ti. Cuando alcance, toca “¡Vamos!”.</div>`
+    : esAdulto(m)
+    ? `<h3>Tus premios, ${esc(m.nombre)} (${mis} pts)</h3><div class="nota">Vienen predeterminados: muchos adultos sienten culpa al descansar, así que el descanso ya es parte de las reglas.${porC ? ` El domingo te llegan +${porC} pts.` : ""}</div>${PREMIOS_ADULTOS.map(p => fila(p, "a")).join("")}`
+    : `<h3>Premios de ${esc(m.nombre)} (${mis} pts)</h3><div class="nota">Los eligieron los adultos de la familia para ti.${porC ? ` El domingo te llegan +${porC} pts.` : ""}</div>${vivos(E.premiosNinos).map(p => fila(p, "n")).join("") || "<div>Aún no hay premios.</div>"}`;
+  const canjes = vivos(E.canjes).slice(-5).reverse().map(c => `<div style="font-size:14px;padding:4px 0">${esc(M(c.quien).nombre)}: ${esc(c.nombre)}</div>`).join("") || '<div style="font-size:14px">Aún no hay canjes.</div>';
+  document.getElementById("premiosNinos").innerHTML = esAdulto(m)
+    ? `<h3>Premios para los niños</h3><div class="nota">Los adultos los cargan, porque conocen a sus hijos.</div>
+       ${vivos(E.premiosNinos).map(p => `<div class="premio"><div class="ic">${svg(p.ico)}</div><div class="txt"><b>${esc(p.nombre)}</b><small>${p.costo} puntos</small></div><button class="x" data-xp="${p.id}" aria-label="Quitar">×</button></div>`).join("")}
+       <div class="form"><input id="pnNombre" placeholder="Nuevo premio" maxlength="40"><input id="pnCosto" type="number" inputmode="numeric" min="1" max="200" placeholder="Pts"></div>
+       <div class="error" id="pnError"></div><button class="btn prim" id="pnAgregar">Agregar premio</button>
+       <h3 style="margin-top:14px">Canjes de la familia</h3>${canjes}`
+    : `<h3>Canjes de la familia</h3>${canjes}`;
+
+  document.querySelectorAll("[data-pr]").forEach(b => b.onclick = () => {
+    const lista = b.dataset.tipo === "a" ? PREMIOS_ADULTOS : E.premiosNinos, pr = lista.find(x => x.id === b.dataset.pr);
+    E.canjes.push({ id:uid("c"), quien:m.id, premioId:pr.id, nombre:pr.nombre, costo:pr.id === "descanso" ? 0 : pr.costo, semana:E.semana.n, cuando:ahora(), upd:now() });
+    guardar(); pintarPremios(); pintarTop();
+    aviso(`¡${m.nombre} canjeó: ${pr.nombre}!`);
+  });
+  document.querySelectorAll("[data-xp]").forEach(b => b.onclick = () => { const p = E.premiosNinos.find(x => x.id === b.dataset.xp); p.borrado = true; p.upd = now(); guardar(); pintarPremios(); });
+  const add = document.getElementById("pnAgregar");
+  if(add){
+    ["pnNombre","pnCosto"].forEach(id => document.getElementById(id).oninput = () => document.getElementById("pnError").textContent = "");
+    add.onclick = () => {
+      const nombre = document.getElementById("pnNombre").value.trim(), costo = parseInt(document.getElementById("pnCosto").value, 10);
+      if(!nombre) return document.getElementById("pnError").textContent = "Escribe el premio.";
+      if(isNaN(costo) || costo < 1 || costo > 200) return document.getElementById("pnError").textContent = "Pon un costo entre 1 y 200 puntos.";
+      E.premiosNinos.push({ id:uid("pn"), nombre, costo, ico:"estrella", upd:now() });
+      guardar(); pintarPremios(); aviso("Premio agregado para los niños");
+    };
+  }
+  const cs = document.getElementById("cambiarSueno");
+  if(cs) cs.onclick = () => {
+    abrirHoja(`<h3>Sueño familiar</h3><div class="campo"><label for="sTxt">¿Qué sueñan juntos?</label><input id="sTxt" maxlength="40" value="${esc(E.sueno.texto)}"></div>
+      <div class="campo"><label for="sMeta">Puntos para lograrlo</label><input id="sMeta" type="number" inputmode="numeric" min="20" max="5000" value="${E.sueno.meta}"></div>
+      <div class="error" id="sErr"></div><button class="btn prim" id="sOk">Guardar</button><button class="btn ancho" data-cerrar>Cerrar</button>`);
+    document.getElementById("sOk").onclick = () => {
+      const texto = document.getElementById("sTxt").value.trim(), meta = parseInt(document.getElementById("sMeta").value, 10);
+      if(!texto) return document.getElementById("sErr").textContent = "Escribe el sueño.";
+      if(isNaN(meta) || meta < 20 || meta > 5000) return document.getElementById("sErr").textContent = "La meta va de 20 a 5000 puntos.";
+      E.sueno = { texto, meta, upd:now() }; guardar(); cerrarHoja(); pintarPremios();
+    };
+  };
+}
+
+/* =========================================================
+   9. FAMILIA: miembros, parentesco, animalito, PIN, avisos y compartir
+   ========================================================= */
+function pintarFamilia(){
+  const vacia = !USR().length;
+  document.getElementById("bienvenida").innerHTML = vacia ? `<div class="aviso-caja"><b>¡Bienvenidos!</b> Agreguen a cada persona de la casa: su nombre, qué es en la familia (mamá, papá, hija, abuelo...) y su animalito. Los bebés también cuentan: su cuidado es trabajo.</div>` : "";
+  const fi = document.getElementById("famInput"); if(document.activeElement !== fi) fi.value = E.familia.nombre;
+  document.getElementById("bienvenida").innerHTML += jueza() ? "" : `<div class="aviso-caja">Si en la casa hay una <b>Mamá</b>, ella <b>no juega por puntos</b>: confirma las tareas con 👍 y su animalito (que elige la familia) carga las maletas de la casa.</div>`;
+  document.getElementById("miembros").innerHTML = MIEM().map(m => `<div class="miembro">${avatar(m)}<div class="txt"><b>${esc(m.nombre)}</b>${esJueza(m) ? '<span class="jueza">MAMÁ</span>' : ""}<small>${esc(m.parentesco)} · ${m.edad} años · ${esc((ANI[m.animal]||ANI.pollito).n || "")}${m.pin ? " · con PIN" : ""}</small></div><button class="btn" data-fa="${m.id}" style="padding:6px 8px">Animal</button><button class="btn" data-m="${m.id}" style="padding:6px 8px">Editar</button></div>`).join("") || '<div style="font-size:14px">Todavía no hay nadie.</div>';
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => hojaMiembro(M(b.dataset.m)));
+  document.querySelectorAll("[data-fa]").forEach(b => b.onclick = () => hojaAnimal(M(b.dataset.fa)));
+  document.getElementById("hAvisos").innerHTML = `${svg("campana")} Notificaciones`;
+  const perm = "Notification" in window ? Notification.permission : "no";
+  document.getElementById("estadoAvisos").innerHTML = L.notif
+    ? (perm === "granted" ? "Activadas: avisos del celular + avisos de los animalitos." : "Activadas dentro de la app (este navegador no deja mostrar avisos del sistema).")
+    : "Apagadas. Los animalitos solo hablan cuando abres la app.";
+  document.getElementById("horaAviso").value = String(L.hora);
+  document.getElementById("relojDemo").innerHTML = `Día del juego: <b>${new Date(ahora()).toLocaleDateString("es", { weekday:"long", day:"numeric", month:"long" })}</b>${L.desfase ? ` (+${L.desfase} días simulados)` : ""}`;
+}
+document.getElementById("famInput").onchange = e => { E.familia = { nombre:e.target.value.trim() || "Mi familia", upd:now() }; guardar(); pintarTop(); };
+document.getElementById("nuevoMiembro").onclick = () => hojaMiembro(null);
+
+function hojaMiembro(m){
+  const nuevo = !m;
+  const d = m || { nombre:"", parentesco:"Hija", edad:10, animal:primerAnimalLibre(), pin:"" };
+  let animal = d.animal, borrar = false;
+  abrirHoja(`<h3>${nuevo ? "Nuevo miembro" : "Editar a " + esc(d.nombre)}</h3>
+    <div class="campo"><label for="mNom">Nombre</label><input id="mNom" maxlength="20" value="${esc(d.nombre)}" placeholder="Ej.: Rosa"></div>
+    <div class="dos campo"><div><label for="mPar">Parentesco</label><select id="mPar">${PARENTESCOS.map(p => `<option ${p === d.parentesco ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+      <div><label for="mEdad">Edad</label><input id="mEdad" type="number" inputmode="numeric" min="0" max="110" value="${d.edad}"></div></div>
+    <div class="campo"><label>Su animalito (cada persona debe tener uno diferente)</label><div class="animales" id="mAni">${Object.entries(ANI).map(([k, a]) => { const ocupado = !animalDisponible(k, m?.id || null); return `<button class="${k === animal ? "on" : ""}" data-a="${k}" ${ocupado ? "disabled" : ""} title="${ocupado ? "Ya pertenece a otra persona" : a.n}">${animalSVG(k)}${a.n}${ocupado ? " · Ocupado" : ""}</button>`; }).join("")}</div></div>
+    <div class="campo"><label for="mPin">PIN de 4 números (opcional, para que nadie entre como tú)</label><input id="mPin" type="password" inputmode="numeric" maxlength="4" value="${esc(d.pin || "")}" placeholder="Sin PIN"></div>
+    <div class="error" id="mErr"></div>
+    <button class="btn prim" id="mGuardar">${nuevo ? "Agregar a la familia" : "Guardar"}</button>
+    ${nuevo ? "" : `<button class="btn ancho peligro" id="mBorrar">Quitar de la familia</button>`}
+    <button class="btn ancho" data-cerrar>Cerrar</button>`);
+  document.querySelectorAll("#mAni button").forEach(c => c.onclick = () => { animal = c.dataset.a; document.querySelectorAll("#mAni button").forEach(x => x.classList.toggle("on", x === c)); });
+  document.getElementById("mPar").onchange = e => { const v = e.target.value, ed = document.getElementById("mEdad"); if(v === "Bebé" && +ed.value > 2) ed.value = 1; };
+  document.getElementById("mGuardar").onclick = () => {
+    const nombre = document.getElementById("mNom").value.trim(), parentesco = document.getElementById("mPar").value,
+          edad = parseInt(document.getElementById("mEdad").value, 10), pin = document.getElementById("mPin").value.trim(), err = document.getElementById("mErr");
+    if(!nombre) return err.textContent = "Escribe el nombre.";
+    if(isNaN(edad) || edad < 0 || edad > 110) return err.textContent = "Pon una edad entre 0 y 110.";
+    if(pin && !/^\d{4}$/.test(pin)) return err.textContent = "El PIN son 4 números (o déjalo vacío).";
+    if(!animal || !animalDisponible(animal, m?.id || null)) return err.textContent = "Ese animalito ya pertenece a otra persona. Elige uno diferente.";
+    if(nuevo){
+      const nm = { id:uid("m"), nombre, parentesco, edad, animal, pin, color:PALETA[E.miembros.length % PALETA.length], creado:ahora(), upd:now() };
+      E.miembros.push(nm); L.vistos[nm.id] = "ok";
+      if(!USR().some(x => x.id === L.yo) && edad >= 3) L.yo = nm.id;
+    } else Object.assign(m, { nombre, parentesco, edad, animal, pin, upd:now() });
+    guardar(); cerrarHoja(); pintarTop(); pintarFamilia(); aviso(nuevo ? `${nombre} se unió a la familia con su ${ANI[animal].n.toLowerCase()}` : "Guardado");
+  };
+  if(!nuevo) document.getElementById("mBorrar").onclick = e => {
+    if(BUR().some(b => b.resp === m.id && b.estado === "pendiente")) return document.getElementById("mErr").textContent = "Tiene burbujas en su mochila. Primero pásalas a otra persona con la ruleta.";
+    if(!borrar){ borrar = true; e.target.textContent = "¿Seguro? Toca otra vez"; return; }
+    m.borrado = true; m.upd = now();
+    if(L.yo === m.id) L.yo = idDe(USR()[0]) || null;
+    guardar(); cerrarHoja(); pintarTop(); pintarFamilia(); aviso("Quitado de la familia");
+  };
+}
+
+/* Elegir animalito (rápido) */
+function hojaAnimal(m, alTerminar){
+  if(esJueza(m) && L.yo === m.id){
+    abrirHoja(`<h3>Tu animalito lo elige tu familia</h3><div class="nota">Es un regalo para ti, ${esc(m.nombre)}: pídele a alguien de la familia que entre con su perfil y lo cambie.</div>
+      <div style="text-align:center">${animalSVG(m.animal, animo(m), "").replace("<svg ", '<svg style="width:140px;height:140px" ')}</div><button class="btn ancho" data-cerrar>Entendido</button>`);
+    return;
+  }
+  abrirHoja(`<h3>${esJueza(m) ? `Elijan el animalito de ${esc(m.nombre)}` : `Elige el animalito de ${esc(m.nombre)}`}</h3><div class="nota">${esJueza(m) ? `Lo elige la familia para mamá. Este animalito carga las maletas de la casa: cada tarea que ustedes hagan es una maleta menos.` : `Este animalito lleva su mochila. Si ${esc(m.nombre)} no hace tareas en ${DIAS_ABANDONO} días, se va de mochilero.`}</div>
+    <div class="animales" id="aniGrid">${Object.keys(ANI).map(k => { const ocupado = !animalDisponible(k, m.id); return `<button class="${k === m.animal ? "on" : ""}" data-a="${k}" ${ocupado ? "disabled" : ""} title="${ocupado ? "Ya pertenece a otra persona" : ANI[k].n}">${animalSVG(k)}${ANI[k].n}${ocupado ? " · Ocupado" : ""}</button>`; }).join("")}</div>
+    <button class="btn ancho" data-cerrar>Volver</button>`);
+  document.querySelectorAll("#aniGrid button:not(:disabled)").forEach(c => c.onclick = () => {
+    if(!animalDisponible(c.dataset.a, m.id)) return aviso("Ese animalito ya tiene dueño. Elige otro.", true);
+    m.animal = c.dataset.a; m.upd = now(); guardar();
+    document.querySelectorAll("#aniGrid button").forEach(x => x.classList.toggle("on", x === c));
+    pintarTop(); pintarActual(); aviso(`${m.nombre} ahora tiene un${ANI[m.animal].g === "a" ? "a" : ""} ${ANI[m.animal].n.toLowerCase()}`);
+    if(alTerminar) setTimeout(() => { cerrarHoja(); alTerminar(); }, 450);
+  });
+}
+function bienvenidaAnimales(){
+  abrirHoja(`<h3>¡Cada uno elige su animalito!</h3><div class="nota">Toca a cada persona para cambiar su animal: llama, cuy, tortuga, pingüino, pollito, burro, caballito, oso, perrito, gatito, conejo, cóndor o cerdito.</div>
+    ${USR().map(m => `<div class="miembro">${animalSVG(m.animal)}<div class="txt"><b>${esc(m.nombre)}</b><small>${esc(m.parentesco)} · ${esc(ANI[m.animal].n)}${esJueza(m) ? " · lo elige la familia" : ""}</small></div><button class="btn" data-ba="${m.id}">Cambiar</button></div>`).join("")}
+    <button class="btn prim" data-cerrar style="margin-top:10px">¡Listo, a jugar!</button>`);
+  document.querySelectorAll("[data-ba]").forEach(b => b.onclick = () => hojaAnimal(M(b.dataset.ba), bienvenidaAnimales));
+}
+
+/* Avisos */
+document.getElementById("horaAviso").onchange = e => { L.hora = +e.target.value; L.ultRecordatorio = ""; guardar(); };
+document.getElementById("activarAvisos").onclick = () => {
+  L.notif = true; guardar();
+  if("Notification" in window && Notification.permission === "default")
+    Notification.requestPermission().then(() => { pintarFamilia(); }).catch(() => pintarFamilia());
+  pintarFamilia(); aviso("Avisos activados. Los animalitos te van a recordar tus tareas.");
+};
+document.getElementById("probarAviso").onclick = () => { const m = yo(); if(!m) return; const [t, al] = mensajeMascota(m); avisoMascota(m, t, al); notificarSistema("Livia", t); };
+
+/* Compartir entre celulares SIN internet: archivo o código, y se unen los datos */
+function unir(a = [], b = []){
+  const m = new Map();
+  [...a, ...b].forEach(x => {
+    const p = m.get(x.id);
+    if(!p){ m.set(x.id, x); return; }
+    const gana = (x.upd || 0) > (p.upd || 0) ? x : p, otro = gana === x ? p : x;
+    if(gana.likes || otro.likes) gana.likes = [...new Set([...(gana.likes || []), ...(otro.likes || [])])];
+    m.set(x.id, gana);
+  });
+  return [...m.values()];
+}
+function unirEstado(o){
+  if(!o || o.app !== "cargamosJuntos" || !Array.isArray(o.miembros)) throw new Error("no es un archivo de Livia");
+  const r = Object.assign(estadoVacio(), E);
+  ["miembros","tareas","burbujas","canjes","bonos","historial","premiosNinos","paseos","canjesPaseo"].forEach(k => r[k] = unir(E[k], o[k]));
+  ["familia","sueno"].forEach(k => { if(o[k] && (o[k].upd || 0) > (E[k].upd || 0)) r[k] = o[k]; });
+  if(o.semana && (o.semana.n > E.semana.n)) r.semana = o.semana;
+  E = r;
+}
+const aCodigo = () => btoa(unescape(encodeURIComponent(JSON.stringify(E))));
+const deCodigo = c => JSON.parse(decodeURIComponent(escape(atob(c.replace(/\s/g, "")))));
+function descargar(nombre, texto, tipo){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([texto], { type:tipo })); a.download = nombre;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function despuesDeUnir(){ guardar(); if(!USR().some(m => m.id === L.yo)) L.yo = idDe(USR()[0]) || null; revisarSemana(); pintarTop(); pintarActual(); aviso(`¡Datos unidos! Ahora hay ${BUR().length} burbujas y ${MIEM().length} miembros.`); }
+document.getElementById("expArchivo").onclick = async () => {
+  const texto = JSON.stringify(E), nombre = "livia-" + diaClave(Date.now()) + ".json";
+  try{
+    const f = new File([texto], nombre, { type:"application/json" });
+    if(navigator.canShare && navigator.canShare({ files:[f] })){ await navigator.share({ files:[f], title:"Livia" }); return; }
+  }catch(e){ if(e && e.name === "AbortError") return; }
+  descargar(nombre, texto, "application/json"); aviso("Archivo guardado en Descargas. Envíalo por WhatsApp o Bluetooth.");
+};
+document.getElementById("impArchivo").onclick = () => document.getElementById("archivo").click();
+document.getElementById("archivo").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => { try{ const txt = String(r.result).trim(); unirEstado(txt.startsWith("{") ? JSON.parse(txt) : deCodigo(txt)); despuesDeUnir(); }catch(x){ aviso("Ese archivo no es de Livia.", true); } e.target.value = ""; };
+  r.readAsText(f);
+};
+document.getElementById("expCodigo").onclick = () => {
+  const c = aCodigo();
+  abrirHoja(`<h3>Código de la familia</h3><div class="nota">Cópialo y pégalo en el otro celular (en "Pegar código").</div>
+    <div class="campo"><textarea id="cod" readonly>${c}</textarea></div>
+    <div class="fila2" style="margin-top:10px"><button class="btn" id="codCopiar">Copiar</button>${navigator.share ? '<button class="btn" id="codCompartir">Compartir</button>' : ""}</div>
+    <button class="btn ancho" data-cerrar>Cerrar</button>`);
+  document.getElementById("codCopiar").onclick = () => {
+    const ta = document.getElementById("cod"); ta.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(() => aviso("Código copiado")).catch(() => { try{ document.execCommand("copy"); aviso("Código copiado"); }catch(e){ aviso("Mantén presionado el texto para copiarlo", true); } });
+  };
+  const cc = document.getElementById("codCompartir"); if(cc) cc.onclick = () => navigator.share({ title:"Livia", text:c }).catch(() => {});
+};
+document.getElementById("impCodigo").onclick = () => {
+  abrirHoja(`<h3>Pegar código</h3><div class="nota">Pega aquí el código del otro celular. Los datos se unen: no se borra nada.</div>
+    <div class="campo"><textarea id="codIn" placeholder="Pega el código aquí"></textarea></div><div class="error" id="codErr"></div>
+    <button class="btn prim" id="codUnir">Unir datos</button><button class="btn ancho" data-cerrar>Cerrar</button>`);
+  document.getElementById("codUnir").onclick = () => {
+    try{ unirEstado(deCodigo(document.getElementById("codIn").value)); cerrarHoja(); despuesDeUnir(); }
+    catch(e){ document.getElementById("codErr").textContent = "El código no es válido o está incompleto."; }
+  };
+};
+/* Registro CSV anónimo para la ciencia de datos del piloto */
+document.getElementById("csv").onclick = () => {
+  const ma = mama();
+  const filas = [["fecha","persona","edad","tarea","minutos","nivel","estado","confirmado_por","salio_de_mama","semana"]];
+  BUR().slice().sort((a, b) => (a.hechaEn || a.creada) - (b.hechaEn || b.creada)).forEach(b => {
+    const t = T(b.tareaId), p = M(b.resp), d = new Date(b.hechaEn || b.creada);
+    filas.push([diaClave(d) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"),
+      p.parentesco.toLowerCase(), p.edad, t.nombre, t.minutos, t.nivel, b.estado, b.verificadaPor ? M(b.verificadaPor).parentesco.toLowerCase() : "",
+      ma && b.origen === ma.id ? 1 : 0, b.semana || E.semana.n]);
+  });
+  const csv = "﻿" + filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  descargar("livia_registro.csv", csv, "text/csv"); aviso("Registro descargado");
+};
+/* Modo demo */
+function cambioDeDia(){ guardar(); revisarSemana(); revisarMascotas(); pintarTop(); pintarActual(); saludo(); }
+document.getElementById("masDia").onclick = () => { L.desfase = (L.desfase || 0) + 1; L.ultRecordatorio = ""; cambioDeDia(); };
+document.getElementById("diaReal").onclick = () => { L.desfase = 0; cambioDeDia(); };
+document.getElementById("cerrarYa").onclick = () => { E.semana.fin = ahora(); revisarSemana(); };
+document.getElementById("cargarDemo").onclick = () => { L.desfase = 0; L.vistos = {}; E = estadoDemo(); L.yo = "ana"; L.respSel = "rosa"; guardar(); revisarMascotas(); pintarTop(); ir("casa"); aviso("Familia de ejemplo cargada"); setTimeout(bienvenidaAnimales, 400); };
+document.getElementById("desdeCero").onclick = e => {
+  if(!e.target.dataset.ok){ e.target.dataset.ok = "1"; e.target.textContent = "¿Seguro? Toca otra vez"; return; }
+  delete e.target.dataset.ok; e.target.textContent = "Empezar de cero";
+  L.desfase = 0; L.vistos = {}; L.yo = null; E = estadoVacio(); guardar(); pintarTop(); ir("familia");
+};
+
+/* =========================================================
+   10. BARRA SUPERIOR, PERFIL ("Soy") Y NAVEGACIÓN
+   ========================================================= */
+function pintarTop(){
+  document.getElementById("famNom").textContent = E.familia.nombre;
+  const m = USR().some(x => x.id === L.yo) ? yo() : null;
+  document.getElementById("soyCara").innerHTML = m ? avatar(m) : "";
+  document.getElementById("soyNom").textContent = m ? m.nombre : "¿Quién?";
+  const pc = m ? porCobrar(m.id) : 0;
+  document.getElementById("misPts").innerHTML = m && esJueza(m) ? `${cargaMama().length} maletas<small>mamá</small>`
+    : m ? `${saldo(m.id)} pts${pc ? `<small>+${pc} dom.</small>` : ""}` : "0 pts";
+}
+document.getElementById("soyBtn").onclick = () => {
+  if(!USR().length) return ir("familia");
+  abrirHoja(`<h3>¿Quién tiene el celular ahora?</h3>
+    <div class="nota">Un celular por familia: cada quien entra con su perfil antes de marcar o confirmar tareas.</div>
+    <div class="elegir">${USR().map(p => `<button class="persona ${p.id === L.yo ? "on" : ""}" data-yo="${p.id}">${avatar(p)}${esc(p.nombre)}<small>${esJueza(p) ? "Mamá" : esc(p.parentesco)}${p.pin ? " · PIN" : ""}</small></button>`).join("")}</div>
+    <div id="pinCaja"></div>
+    <button class="btn ancho" id="soyAni">Cambiar mi animalito</button>
+    <button class="btn ancho" data-cerrar>Cerrar</button>`);
+  document.getElementById("soyAni").onclick = () => hojaAnimal(yo());
+  const entrar = id => { L.yo = id; L.respSel = id; guardar(); cerrarHoja(); pintarTop(); ir(L.pantalla); setTimeout(saludo, 300); };
+  document.querySelectorAll("[data-yo]").forEach(b => b.onclick = () => {
+    const p = M(b.dataset.yo);
+    if(!p.pin || p.id === L.yo) return entrar(p.id);
+    document.getElementById("pinCaja").innerHTML = `<div class="campo"><label for="pinIn">PIN de ${esc(p.nombre)}</label><input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div><div class="error" id="pinErr"></div><button class="btn prim" id="pinOk">Entrar</button>`;
+    const inp = document.getElementById("pinIn"); inp.focus();
+    const probar = () => inp.value === p.pin ? entrar(p.id) : (document.getElementById("pinErr").textContent = "PIN incorrecto.");
+    document.getElementById("pinOk").onclick = probar;
+    inp.oninput = () => { if(inp.value.length === 4) probar(); };
+  });
+};
+document.getElementById("ajustesBtn").innerHTML = svg("engranaje");
+document.getElementById("logoIc").innerHTML = svg("brote");
+document.getElementById("ajustesBtn").onclick = () => ir("familia");
+
+function pintarBadges(){
+  const pon = (p, n) => { const btn = document.querySelector(`.nav [data-p="${p}"]`); { const bd = btn.querySelector(".badge"); if(bd) bd.remove(); } if(n) btn.insertAdjacentHTML("afterbegin", `<span class="badge">${n}</span>`); };
+  pon("mochilas", BUR().filter(b => b.estado === "pendiente" && b.resp === L.yo).length);
+  pon("validar", BUR().filter(b => b.estado === "hecha" && puedeConfirmar(b)).length);
+  const yoM = yo();
+  pon("casa", yoM && ACT().some(x => x.id === yoM.id) ? flashDelDia().filter(f => f.estado === "libre" && yoM.edad >= f.edadMin).length : 0);
+}
+const PINTORES = { casa:pintarCasa, mochilas:pintarMochilas, validar:pintarValidar, ranking:pintarRanking, premios:pintarPremios, familia:pintarFamilia };
+function pintarActual(){ (PINTORES[L.pantalla] || pintarCasa)(); pintarBadges(); }
+function ir(p){
+  if(!PINTORES[p]) p = "casa";
+  if(p !== "familia" && !ACT().length){ p = "familia"; aviso(jueza() ? "Agreguen a la familia además de mamá: ella no juega por puntos." : "Primero agreguen a la familia (al menos una persona de 3 años o más).", true); }
+  if(p !== "familia" && !USR().some(m => m.id === L.yo)) L.yo = (ACT()[0] || USR()[0]).id;
+  L.pantalla = p;
+  document.querySelectorAll(".pantalla").forEach(s => s.classList.toggle("activa", s.id === "p-" + p));
+  document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  pintarTop(); pintarActual(); window.scrollTo(0, 0); guardar();
+}
+document.querySelectorAll(".nav button").forEach(b => b.onclick = () => ir(b.dataset.p));
+[["ni1","casa"],["ni2","mochila"],["ni3","pulgar"],["ni4","trofeo"],["ni5","estrella"]].forEach(([id, k]) => document.getElementById(id).innerHTML = svg(k));
+
+/* Arranque */
+function tick(){ revisarSemana(); revisarMascotas(); recordatorio(); }
+cargar();
+if(!USR().some(m => m.id === L.yo)) L.yo = idDe(USR()[0]) || null;
+ir(L.pantalla || "casa");
+document.getElementById("fallo").style.display = "none";
+setTimeout(() => {
+  if(USR().length){ bienvenidaAnimales(); return; }   // pantalla inicial "¡Listo, a jugar!" cada vez que se abre
+  if(!revisarSemana()){ revisarMascotas(); saludo(); } recordatorio();
+}, 700);
+setInterval(tick, 30000);
+document.addEventListener("visibilitychange", () => { if(!document.hidden){ tick(); pintarTop(); pintarActual(); saludo(); } });
+</script>
+</body>
+</html>
